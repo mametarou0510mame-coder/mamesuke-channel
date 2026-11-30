@@ -1,1 +1,1 @@
-{"frames": [[0, "full", "nofur"], [0, "face", "nofur"], [34, "full", "nofur"], [84, "full", "nofur"], [110, "side", "nofur"], [0, "full"]], "samples": 24, "res": [540, 960], "quality": 0.3}
+{"frames": [[0, "full"], [0, "face"], [34, "full"], [84, "full"], [84, "face"], [110, "side"], [0, "face", "nofur"]], "samples": 32, "res": [540, 960], "quality": 0.6}

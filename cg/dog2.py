@@ -80,7 +80,7 @@ def hair_mat():
 M_SKIN, M_FUR = skin_mat(), hair_mat()
 M_EYE = P("eye", (0.012, 0.007, 0.004), 0.04, coat=1.0)
 M_NOSE = P("nose", (0.012, 0.011, 0.011), 0.28, coat=0.4)
-M_LID = P("lid", (0.10, 0.065, 0.045), 0.8)
+M_LID = P("lid", (0.30, 0.20, 0.13), 0.85)
 M_MOUTH = P("mouth", (0.16, 0.03, 0.04), 0.55)
 M_TONGUE = P("tongue", (0.90, 0.38, 0.44), 0.35, coat=0.3)
 M_TIE = P("tie", (0.62, 0.02, 0.05), 0.5)
@@ -92,8 +92,8 @@ WHITE = (0.94, 0.91, 0.86); TAN = (0.66, 0.44, 0.24); BROWN = (0.36, 0.22, 0.12)
 # body mesh: ellipsoids + tapered limbs, fused by voxel remesh
 # =====================================================================================
 H = Vector((0, -0.05, 1.40))                       # head centre
-EYE = [Vector((0.150, -0.345, 1.415)), Vector((-0.150, -0.345, 1.415))]
-EYE_R = 0.074
+EYE = [Vector((0.138, -0.308, 1.42)), Vector((-0.138, -0.308, 1.42))]
+EYE_R = 0.062
 NOSE = Vector((0, -0.455, 1.352))
 MOUTH = Vector((0, -0.34, 1.215))                  # opening under the muzzle
 parts = []
@@ -112,8 +112,8 @@ def limb(p0, p1, r0, r1, n=6):
 
 
 TAILP = [(0, 0.17, 0.50), (0, 0.33, 0.60), (0, 0.42, 0.78), (0, 0.37, 0.95)]
-ell((0, 0.02, 0.50), (0.215, 0.195, 0.20))                    # hips
-ell((0, 0.00, 0.69), (0.205, 0.185, 0.22))                    # belly
+ell((0, 0.02, 0.50), (0.24, 0.215, 0.21))                    # hips
+ell((0, 0.00, 0.69), (0.225, 0.205, 0.22))                    # belly
 ell((0, -0.01, 0.90), (0.195, 0.175, 0.20))                   # chest
 limb((0, -0.01, 1.02), (0, -0.03, 1.17), 0.125, 0.13, 4)      # neck
 ell(H, (0.335, 0.315, 0.295))                                 # skull
@@ -124,8 +124,8 @@ for sx in (1, -1):
     limb((0.17 * sx, -0.02, 0.98), (0.30 * sx, -0.04, 0.80), 0.088, 0.078)                     # upper arm
     limb((0.30 * sx, -0.04, 0.80), (0.36 * sx, -0.07, 0.62), 0.078, 0.070)                     # forearm
     ell((0.375 * sx, -0.09, 0.565), (0.074, 0.084, 0.066))                                     # paw
-    limb((0.13 * sx, 0.02, 0.46), (0.15 * sx, -0.04, 0.26), 0.125, 0.092)                      # thigh
-    limb((0.15 * sx, -0.04, 0.26), (0.15 * sx, 0.02, 0.10), 0.088, 0.072)                      # shin
+    limb((0.14 * sx, 0.02, 0.44), (0.16 * sx, -0.04, 0.26), 0.15, 0.10)                      # thigh
+    limb((0.16 * sx, -0.04, 0.26), (0.155 * sx, 0.02, 0.10), 0.095, 0.078)                      # shin
     ell((0.15 * sx, -0.06, 0.058), (0.082, 0.135, 0.056))                                      # foot
 for a, b in zip(TAILP[:-1], TAILP[1:]): limb(a, b, 0.062, 0.058, 5)
 
@@ -164,7 +164,7 @@ def tail_w(p):
 def face_excl(p):
     """0 inside the eye / nose / mouth openings, 1 elsewhere"""
     w = 1.0
-    for c, r in ((EYE[0], 0.078), (EYE[1], 0.078), (NOSE, 0.052), (MOUTH, 0.075)):
+    for c, r in ((EYE[0], 0.060), (EYE[1], 0.060), (NOSE, 0.050), (MOUTH, 0.075)):
         d = (p - c).length; w = min(w, sstep(r, r * 1.35, d))
     return w
 
@@ -188,7 +188,7 @@ def coat_color(p):
         c = tuple(WHITE[i] * (1 - t) + TAN[i] * t for i in range(3))
         c = tuple(c[i] * (1 - dark) + BROWN[i] * dark for i in range(3))
         for ec in EYE:                                                # dark rims around the eyes
-            k = sstep(0.115, 0.08, (p - ec).length); c = tuple(c[i] * (1 - k) + RIM[i] * k for i in range(3))
+            k = sstep(0.088, 0.066, (p - ec).length); c = tuple(c[i] * (1 - k) + RIM[i] * k for i in range(3))
         return c
     tw = tail_w(p)
     if tw > 0.3:
@@ -206,7 +206,7 @@ def coat_len(p):
         l = 0.62 + 0.25 * top + 0.33 * cheek
         l = l * (1 - centre) + 0.30 * centre
         near_eye = min((p - EYE[0]).length, (p - EYE[1]).length)
-        return l * (0.35 + 0.65 * sstep(0.085, 0.16, near_eye))
+        return l * (0.30 + 0.70 * sstep(0.065, 0.14, near_eye))
     if p.z < 0.13: return 0.50                                        # feet
     paw = min((p - Vector((0.375, -0.09, 0.565))).length, (p - Vector((-0.375, -0.09, 0.565))).length)
     if paw < 0.11: return 0.50
@@ -344,6 +344,9 @@ bind(sph("knot", (0, -0.255, 1.075), (0.03, 0.026, 0.034), [M_TIE]), "neck")
 # =====================================================================================
 # fur
 # =====================================================================================
+FURS = []
+
+
 def fur(o, name, n, length, dens=None, leng=None, align=(0, 0, 0), normal=1.0, child=12, rad=0.0026, clump=0.25,
         rough=0.035, rough2=0.02, curl=0.0, seed=1):
     md = o.modifiers.new(name, "PARTICLE_SYSTEM"); ps = md.particle_system; s = ps.settings
@@ -362,6 +365,7 @@ def fur(o, name, n, length, dens=None, leng=None, align=(0, 0, 0), normal=1.0, c
     if dens: ps.vertex_group_density = dens
     if leng: ps.vertex_group_length = leng
     o.show_instancer_for_render = True
+    FURS.append((o, name, length))
     return ps
 
 
@@ -370,6 +374,21 @@ fur(body, "ears", 3200, 0.20, "d_ear", None, align=(0, 0.0, -1.3), normal=0.35, 
 fur(body, "tail", 1800, 0.21, "d_tail", None, align=(0, 0.15, 0.2), normal=1.0, child=14, clump=0.2, rough=0.06, curl=0.008, seed=3)
 fur(body, "stache", 1600, 0.115, "d_stache", None, align=(0, -0.25, -0.9), normal=0.6, child=12, clump=0.4, seed=4)
 fur(chin, "chinfur", 700, 0.06, None, None, align=(0, -0.2, -0.8), normal=0.6, child=10, seed=5)
+
+def hair_max(o, name):
+    ev_ = o.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    L = [(p_.hair_keys[-1].co - p_.hair_keys[0].co).length for p_ in ev_.particle_systems[name].particles[:400] if len(p_.hair_keys) > 1]
+    return max(L) if L else 0.0
+
+
+for o_, name_, target_ in FURS:                       # hair_length alone is not reliable: scale the launch velocity to the target
+    st_ = o_.particle_systems[name_].settings
+    for _ in range(2):
+        m_ = hair_max(o_, name_)
+        if m_ <= 0: break
+        k_ = target_ / m_
+        st_.normal_factor *= k_; st_.object_align_factor = [a_ * k_ for a_ in st_.object_align_factor]
+    print("HAIRCAL", name_, "target", target_, "got", round(hair_max(o_, name_), 4), flush=True)
 
 # =====================================================================================
 # set, lights, camera
@@ -383,9 +402,9 @@ box("floor", (0, 0, -0.01), (14, 14, 0.01), P("floor", (0.035, 0.05, 0.10), 0.22
 box("wall", (0, 5.5, 3.0), (14, 0.05, 4), P("wall", (0.012, 0.022, 0.06), 0.7))
 for i in range(9):                                            # soft, out-of-focus studio panels
     x = -4.4 + i * 1.1
-    c = random.choice([(0.06, 0.28, 0.95), (0.12, 0.48, 1.0), (0.35, 0.65, 1.0), (0.9, 0.5, 0.25)])
+    c = random.choice([(0.06, 0.28, 0.95), (0.12, 0.48, 1.0), (0.30, 0.60, 1.0)])
     box(f"scr{i}", (x, 5.35, 1.1 + 1.6 * random.random()), (0.42, 0.02, 0.35 + 0.5 * random.random()),
-        P(f"scr{i}", (0, 0, 0), 0.5, 0, c, 1.2 + 1.5 * random.random()))
+        P(f"scr{i}", (0, 0, 0), 0.5, 0, c, 0.5 + 0.9 * random.random()))
 box("band", (0, 5.3, 0.25), (9, 0.02, 0.02), P("band", (0, 0, 0), 0.5, 0, (0.4, 0.7, 1.0), 5))
 
 w = bpy.data.worlds.new("w"); sc.world = w; w.use_nodes = True
@@ -406,11 +425,11 @@ def light(name, loc, power, size, color=(1, 1, 1)):
     c = o.constraints.new('TRACK_TO'); c.target = target; c.track_axis = 'TRACK_NEGATIVE_Z'; c.up_axis = 'UP_Y'
 
 
-light("key", (-2.4, -3.6, 3.2), 700, 3.0, (1.0, 0.95, 0.88))
-light("fill", (2.8, -3.0, 1.4), 220, 4.0, (0.85, 0.92, 1.0))
-light("rimL", (-2.0, 2.2, 2.6), 420, 1.2, (0.55, 0.75, 1.0))
-light("rimR", (2.0, 2.2, 2.8), 420, 1.2, (0.55, 0.75, 1.0))
-light("top", (0, 0.3, 4.0), 160, 2.0, (1, 1, 1))
+light("key", (-2.4, -3.6, 3.2), 420, 3.0, (1.0, 0.95, 0.88))
+light("fill", (2.8, -3.0, 1.4), 120, 4.0, (0.85, 0.92, 1.0))
+light("rimL", (-2.0, 2.2, 2.6), 300, 1.2, (0.55, 0.75, 1.0))
+light("rimR", (2.0, 2.2, 2.8), 300, 1.2, (0.55, 0.75, 1.0))
+light("top", (0, 0.3, 4.0), 90, 2.0, (1, 1, 1))
 
 cam_d = bpy.data.cameras.new("cam"); cam = bpy.data.objects.new("cam", cam_d); sc.collection.objects.link(cam)
 CAMS = {"full": ((0, -5.6, 1.00), (0, 0, 0.90), 70), "face": ((0.25, -2.6, 1.42), (0, -0.1, 1.36), 85),
@@ -573,7 +592,7 @@ for ps_ in ev.particle_systems:
 # render
 # =====================================================================================
 try:
-    sc.view_settings.view_transform = 'AgX'; sc.view_settings.look = 'AgX - Medium High Contrast'
+    sc.view_settings.view_transform = 'Filmic'; sc.view_settings.look = 'Medium High Contrast'
 except Exception as e:
     print("view transform:", e)
 sc.view_settings.exposure = JOB.get("exposure", 0.0)
