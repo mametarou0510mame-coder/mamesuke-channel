@@ -80,7 +80,7 @@ def hair_mat():
 M_SKIN, M_FUR = skin_mat(), hair_mat()
 M_EYE = P("eye", (0.012, 0.007, 0.004), 0.04, coat=1.0)
 M_NOSE = P("nose", (0.012, 0.011, 0.011), 0.28, coat=0.4)
-M_LID = P("lid", (0.30, 0.20, 0.13), 0.85)
+M_LID = P("lid", (0.50, 0.33, 0.19), 0.9)
 M_MOUTH = P("mouth", (0.16, 0.03, 0.04), 0.55)
 M_TONGUE = P("tongue", (0.90, 0.38, 0.44), 0.35, coat=0.3)
 M_TIE = P("tie", (0.62, 0.02, 0.05), 0.5)
@@ -92,10 +92,10 @@ WHITE = (0.94, 0.91, 0.86); TAN = (0.66, 0.44, 0.24); BROWN = (0.36, 0.22, 0.12)
 # body mesh: ellipsoids + tapered limbs, fused by voxel remesh
 # =====================================================================================
 H = Vector((0, -0.05, 1.40))                       # head centre
-EYE = [Vector((0.138, -0.308, 1.42)), Vector((-0.138, -0.308, 1.42))]
-EYE_R = 0.062
-NOSE = Vector((0, -0.455, 1.352))
-MOUTH = Vector((0, -0.34, 1.215))                  # opening under the muzzle
+EYE = [Vector((0.152, -0.300, 1.425)), Vector((-0.152, -0.300, 1.425))]
+EYE_R = 0.068
+NOSE = Vector((0, -0.452, 1.388))
+MOUTH = Vector((0, -0.35, 1.245))                  # opening under the muzzle
 parts = []
 
 
@@ -117,7 +117,8 @@ ell((0, 0.00, 0.69), (0.225, 0.205, 0.22))                    # belly
 ell((0, -0.01, 0.90), (0.195, 0.175, 0.20))                   # chest
 limb((0, -0.01, 1.02), (0, -0.03, 1.17), 0.125, 0.13, 4)      # neck
 ell(H, (0.335, 0.315, 0.295))                                 # skull
-ell((0, -0.30, 1.325), (0.205, 0.125, 0.125))                 # muzzle
+ell((0, -0.30, 1.345), (0.19, 0.125, 0.115))                 # muzzle
+ell((0.075, -0.365, 1.325), (0.085, 0.07, 0.07)); ell((-0.075, -0.365, 1.325), (0.085, 0.07, 0.07))   # whisker pads
 ell((0.13, -0.27, 1.30), (0.12, 0.11, 0.11)); ell((-0.13, -0.27, 1.30), (0.12, 0.11, 0.11))   # cheeks
 for sx in (1, -1):
     ell((0.345 * sx, -0.02, 1.30), (0.07, 0.125, 0.205), rot=(0, -0.13 * sx, 0))               # ear
@@ -164,7 +165,7 @@ def tail_w(p):
 def face_excl(p):
     """0 inside the eye / nose / mouth openings, 1 elsewhere"""
     w = 1.0
-    for c, r in ((EYE[0], 0.060), (EYE[1], 0.060), (NOSE, 0.050), (MOUTH, 0.075)):
+    for c, r in ((EYE[0], 0.066), (EYE[1], 0.066), (NOSE, 0.050), (MOUTH, 0.085)):
         d = (p - c).length; w = min(w, sstep(r, r * 1.35, d))
     return w
 
@@ -326,15 +327,18 @@ def hemi(name, loc, r, upper, mat):
 # ---- face pieces ----
 for i, s in enumerate(("L", "R")):
     bind(sph("eye" + s, EYE[i], (EYE_R,) * 3, [M_EYE]), "head")
-    bind(hemi("lidU" + s, EYE[i], EYE_R * 1.07, True, M_LID), "lidU." + s)
-    bind(hemi("lidD" + s, EYE[i], EYE_R * 1.07, False, M_LID), "lidD." + s)
-bind(sph("nose", NOSE, (0.058, 0.040, 0.044), [M_NOSE]), "head")
-chin = sph("chin", (0, -0.335, 1.218), (0.118, 0.092, 0.046), [M_SKIN, M_FUR])
+    bind(hemi("lidU" + s, EYE[i], EYE_R * 1.04, True, M_LID), "lidU." + s)
+    bind(hemi("lidD" + s, EYE[i], EYE_R * 1.04, False, M_LID), "lidD." + s)
+bind(sph("nose", NOSE, (0.056, 0.038, 0.042), [M_NOSE]), "head")
+bind(sph("roof", (0, -0.325, 1.266), (0.115, 0.09, 0.014), [M_MOUTH]), "head")
+chin = sph("chin", (0, -0.335, 1.205), (0.118, 0.095, 0.040), [M_SKIN, M_FUR])
 cv = chin.data.vertex_colors.new(name="Col")
 for d in cv.data: d.color = (*WHITE, 1)
+tg = chin.vertex_groups.new(name="top_excl")
+for v in chin.data.vertices: tg.add([v.index], sstep(0.012, -0.004, v.co.z * 0.040), 'REPLACE')
 bind(chin, "jaw")
-bind(sph("mouth_in", (0, -0.31, 1.243), (0.105, 0.085, 0.026), [M_MOUTH]), "jaw")
-bind(sph("tongue", (0, -0.335, 1.250), (0.052, 0.085, 0.015), [M_TONGUE]), "tongue")
+bind(sph("mouth_in", (0, -0.325, 1.243), (0.105, 0.088, 0.012), [M_MOUTH]), "jaw")
+bind(sph("tongue", (0, -0.335, 1.259), (0.055, 0.088, 0.014), [M_TONGUE]), "tongue")
 # bow tie
 for sx in (1, -1):
     bind(sph("bow", (0.085 * sx, -0.245, 1.075), (0.078, 0.022, 0.052), [M_TIE], rot=(0, 0.25 * sx, 0)), "neck")
@@ -372,8 +376,8 @@ def fur(o, name, n, length, dens=None, leng=None, align=(0, 0, 0), normal=1.0, c
 fur(body, "coat", 16000, 0.125, "d_coat", "len", align=(0, 0, -0.25), normal=1.0, child=14, curl=0.006, seed=1)
 fur(body, "ears", 3200, 0.20, "d_ear", None, align=(0, 0.0, -1.3), normal=0.35, child=14, clump=0.45, rough=0.05, seed=2)
 fur(body, "tail", 1800, 0.21, "d_tail", None, align=(0, 0.15, 0.2), normal=1.0, child=14, clump=0.2, rough=0.06, curl=0.008, seed=3)
-fur(body, "stache", 1600, 0.115, "d_stache", None, align=(0, -0.25, -0.9), normal=0.6, child=12, clump=0.4, seed=4)
-fur(chin, "chinfur", 700, 0.06, None, None, align=(0, -0.2, -0.8), normal=0.6, child=10, seed=5)
+fur(body, "stache", 1600, 0.075, "d_stache", None, align=(0.0, -0.5, -0.5), normal=0.8, child=12, clump=0.4, seed=4)
+fur(chin, "chinfur", 900, 0.05, "top_excl", None, align=(0, -0.3, -0.8), normal=0.6, child=10, seed=5)
 
 def hair_max(o, name):
     ev_ = o.evaluated_get(bpy.context.evaluated_depsgraph_get())
@@ -473,7 +477,7 @@ def apply_pose(spec, root_loc, tongue_out, frame):
         pb.rotation_quaternion = (MREST[b].inverted() @ Rw @ MREST[b]).to_quaternion()
         pb.keyframe_insert("rotation_quaternion", frame=frame)
     pr = arm.pose.bones["root"]; pr.location = MREST["root"].inverted() @ Vector(root_loc); pr.keyframe_insert("location", frame=frame)
-    pt = arm.pose.bones["tongue"]; pt.location = MREST["tongue"].inverted() @ (Vector((0, -0.075, -0.03)) * tongue_out)
+    pt = arm.pose.bones["tongue"]; pt.location = MREST["tongue"].inverted() @ (Vector((0, -0.07, -0.012)) * tongue_out)
     pt.keyframe_insert("location", frame=frame)
 
 
@@ -513,9 +517,9 @@ for f in range(N + 1):
     roll = K(t, [(0, 0), (2.6, 0), (3.1, 11), (4.9, 11), (5.4, -12), (DUR, -12)]) + 2.0 * math.sin(t * 1.7)
     sway = math.sin(TAU * 1.1 * t) * dance
     bounce = (0.5 - 0.5 * math.cos(TAU * 2.2 * t)) * dance
-    pitch = 16 * bow - 5 * happy * (1 - bow) + 1.5 * math.sin(t * 1.3)
+    pitch = 8 * bow - 5 * happy * (1 - bow) + 1.5 * math.sin(t * 1.3)
     ch.append(dict(t=t, bow=bow, happy=happy, wave=wave, dance=dance, roll=roll, sway=sway, bounce=bounce, pitch=pitch,
-                   total_pitch=(20 + 24 + 10) * bow + pitch, total_roll=roll + 9 * sway))
+                   total_pitch=(16 + 18 + 6) * bow + pitch, total_roll=roll + 9 * sway))
 
 # ear springs (pitch & roll), driven by the head's angular acceleration
 ear = []; xp = xr = vp = vr = 0.0; W0, ZETA, dt = 14.0, 0.28, 1.0 / FPS
@@ -533,9 +537,9 @@ for f in range(N + 1):
     c = ch[f]; t = c["t"]; bow, happy, wave, dance, sway, bounce = c["bow"], c["happy"], c["wave"], c["dance"], c["sway"], c["bounce"]
     S = {}
     S["hips"] = ('rot', (0, 3.0 * sway, 0))
-    S["spine"] = ('rot', (20 * bow, 6 * sway, 4 * sway))
-    S["chest"] = ('rot', (24 * bow, 4 * sway, 0))
-    S["neck"] = ('rot', (10 * bow, 0, 0))
+    S["spine"] = ('rot', (16 * bow, 6 * sway, 4 * sway))
+    S["chest"] = ('rot', (18 * bow, 4 * sway, 0))
+    S["neck"] = ('rot', (6 * bow, 0, 0))
     S["head"] = ('rot', (c["pitch"], c["roll"], 5 * math.sin(t * 0.9) * (1 - bow)))
     # legs: knees bend with the bounce; the root drops so the feet stay planted
     a = 13 * bounce + 6 * bow
@@ -568,13 +572,13 @@ for f in range(N + 1):
     S["tail1"] = ('rot', (0, 0, wag * 0.5)); S["tail2"] = ('rot', (0, wag * 0.3, wag * 0.6)); S["tail3"] = ('rot', (0, 0, wag * 0.6))
     # face
     pant = (0.5 + 0.5 * math.sin(TAU * 3.3 * t)) * happy
-    S["jaw"] = ('rot', (21 * happy * (0.75 + 0.25 * pant) + 2, 0, 0))
+    S["jaw"] = ('rot', (30 * happy * (0.8 + 0.2 * pant), 0, 0))
     bl = blink_amt(t, BLINKS); wink = blink_amt(t, [WINK_T], 0.5)
-    squint = 0.55 * sstep(0.5, 1.0, happy)
+    squint = 0.22 * sstep(0.5, 1.0, happy)
     for s in ("L", "R"):
         close = max(bl, wink if s == "R" else 0.0)
-        S["lidU." + s] = ('rot', (-38 + (128 - 20 * squint) * close + 14 * squint, 0, 0))
-        S["lidD." + s] = ('rot', (26 - 34 * squint - 18 * close, 0, 0))
+        S["lidU." + s] = ('rot', (-58 + 150 * close + 20 * squint, 0, 0))
+        S["lidD." + s] = ('rot', (48 - 60 * squint - 30 * close, 0, 0))
     apply_pose(S, root, sstep(0.5, 1.0, happy) * (0.8 + 0.2 * pant), f)
 sc.frame_start, sc.frame_end = 0, N
 print("FRAMES", N, flush=True)
