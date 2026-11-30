@@ -68,7 +68,7 @@ def hair_mat():
     # darker at the root, lighter toward the tip: gives the coat visible depth
     hi = nt.nodes.new("ShaderNodeHairInfo")
     ramp = nt.nodes.new("ShaderNodeMapRange"); ramp.inputs[1].default_value = 0.0; ramp.inputs[2].default_value = 0.7
-    ramp.inputs[3].default_value = 0.62; ramp.inputs[4].default_value = 1.0
+    ramp.inputs[3].default_value = 0.80; ramp.inputs[4].default_value = 1.0
     nt.links.new(hi.outputs["Intercept"], ramp.inputs[0])
     mx = nt.nodes.new("ShaderNodeMixRGB"); mx.blend_type = 'MULTIPLY'; mx.inputs[0].default_value = 1.0
     nt.links.new(a.outputs["Color"], mx.inputs[1]); nt.links.new(ramp.outputs[0], mx.inputs[2])
@@ -80,7 +80,7 @@ def hair_mat():
 M_SKIN, M_FUR = skin_mat(), hair_mat()
 M_EYE = P("eye", (0.012, 0.007, 0.004), 0.04, coat=1.0)
 M_NOSE = P("nose", (0.012, 0.011, 0.011), 0.28, coat=0.4)
-M_LID = P("lid", (0.50, 0.33, 0.19), 0.9)
+M_LID = P("lid", (0.20, 0.125, 0.08), 0.9)
 M_MOUTH = P("mouth", (0.16, 0.03, 0.04), 0.55)
 M_TONGUE = P("tongue", (0.90, 0.38, 0.44), 0.35, coat=0.3)
 M_TIE = P("tie", (0.62, 0.02, 0.05), 0.5)
@@ -412,7 +412,7 @@ for i in range(9):                                            # soft, out-of-foc
 box("band", (0, 5.3, 0.25), (9, 0.02, 0.02), P("band", (0, 0, 0), 0.5, 0, (0.4, 0.7, 1.0), 5))
 
 w = bpy.data.worlds.new("w"); sc.world = w; w.use_nodes = True
-w.node_tree.nodes["Background"].inputs[0].default_value = (0.045, 0.06, 0.10, 1)
+w.node_tree.nodes["Background"].inputs[0].default_value = (0.06, 0.06, 0.07, 1)
 w.node_tree.nodes["Background"].inputs[1].default_value = 1.0
 
 
@@ -429,8 +429,8 @@ def light(name, loc, power, size, color=(1, 1, 1)):
     c = o.constraints.new('TRACK_TO'); c.target = target; c.track_axis = 'TRACK_NEGATIVE_Z'; c.up_axis = 'UP_Y'
 
 
-light("key", (-2.4, -3.6, 3.2), 420, 3.0, (1.0, 0.95, 0.88))
-light("fill", (2.8, -3.0, 1.4), 120, 4.0, (0.85, 0.92, 1.0))
+light("key", (-2.4, -3.6, 3.2), 520, 3.0, (1.0, 0.94, 0.85))
+light("fill", (2.8, -3.0, 1.4), 170, 4.0, (1.0, 0.95, 0.90))
 light("rimL", (-2.0, 2.2, 2.6), 300, 1.2, (0.55, 0.75, 1.0))
 light("rimR", (2.0, 2.2, 2.8), 300, 1.2, (0.55, 0.75, 1.0))
 light("top", (0, 0.3, 4.0), 90, 2.0, (1, 1, 1))
@@ -577,8 +577,8 @@ for f in range(N + 1):
     squint = 0.22 * sstep(0.5, 1.0, happy)
     for s in ("L", "R"):
         close = max(bl, wink if s == "R" else 0.0)
-        S["lidU." + s] = ('rot', (-58 + 150 * close + 20 * squint, 0, 0))
-        S["lidD." + s] = ('rot', (48 - 60 * squint - 30 * close, 0, 0))
+        S["lidU." + s] = ('rot', (-66 + 158 * close + 26 * squint, 0, 0))
+        S["lidD." + s] = ('rot', (62 - 70 * squint - 40 * close, 0, 0))
     apply_pose(S, root, sstep(0.5, 1.0, happy) * (0.8 + 0.2 * pant), f)
 sc.frame_start, sc.frame_end = 0, N
 print("FRAMES", N, flush=True)
