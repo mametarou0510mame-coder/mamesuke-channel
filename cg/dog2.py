@@ -559,6 +559,15 @@ for f in range(N + 1):
     apply_pose(S, root, sstep(0.5, 1.0, happy) * (0.8 + 0.2 * pant), f)
 sc.frame_start, sc.frame_end = 0, N
 print("FRAMES", N, flush=True)
+sc.frame_set(0)
+dg = bpy.context.evaluated_depsgraph_get(); ev = body.evaluated_get(dg)
+bb = [ev.matrix_world @ Vector(c) for c in ev.bound_box]
+print("BBOX", [round(min(v[i] for v in bb), 2) for i in range(3)], [round(max(v[i] for v in bb), 2) for i in range(3)], "scale", tuple(body.scale), "arm", tuple(arm.scale), flush=True)
+for ps_ in ev.particle_systems:
+    L = []
+    for p_ in ps_.particles[:200]:
+        if len(p_.hair_keys) > 1: L.append((p_.hair_keys[-1].co - p_.hair_keys[0].co).length)
+    print("HAIRLEN", ps_.name, len(ps_.particles), "max", round(max(L), 4) if L else None, "avg", round(sum(L) / len(L), 4) if L else None, flush=True)
 
 # =====================================================================================
 # render
@@ -591,9 +600,13 @@ if JOB["frames"] == "all":
 else:
     sc.render.image_settings.file_format = 'JPEG'; sc.render.image_settings.quality = 92
     for i, shot in enumerate(JOB["frames"]):
-        f, cn = (shot, JOB.get("cam", "full")) if isinstance(shot, int) else shot
+        f, cn = (shot, JOB.get("cam", "full")) if isinstance(shot, int) else shot[:2]
+        nofur = (not isinstance(shot, int)) and len(shot) > 2
+        for o_ in (body, chin):
+            for md_ in o_.modifiers:
+                if md_.type == 'PARTICLE_SYSTEM': md_.show_render = not nofur
         if i % NCH != CHUNK or f > N: continue
         cam.location, ct.location, cam_d.lens = CAMS[cn][0], CAMS[cn][1], CAMS[cn][2]
-        t0 = time.time(); sc.frame_set(f); sc.render.filepath = os.path.abspath(f"cg/out/f_{f:04d}_{cn}.jpg")
+        t0 = time.time(); sc.frame_set(f); sc.render.filepath = os.path.abspath(f"cg/out/f_{f:04d}_{cn}{'_nofur' if nofur else ''}.jpg")
         bpy.ops.render.render(write_still=True)
         print("STILL", f, round(time.time() - t0, 1), "s", flush=True)
