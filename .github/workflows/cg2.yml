@@ -1,0 +1,47 @@
+name: CG2 (Blender 全身)
+# cg/ が変わったら、Blender(Cycles)でまめすけアナの3DCGをレンダリングし、結果を cg/renders/ にコミットする
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "cg/dog2.py"
+      - "cg/job2.json"
+permissions:
+  contents: write
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        chunk: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        id: bl
+        with:
+          path: blender
+          key: blender-4.2.0-linux-x64
+      - name: Download Blender
+        if: steps.bl.outputs.cache-hit != 'true'
+        run: |
+          curl -sSL https://download.blender.org/release/Blender4.2/blender-4.2.0-linux-x64.tar.xz -o b.tar.xz
+          mkdir blender && tar -xf b.tar.xz -C blender --strip-components=1 && rm b.tar.xz
+      - name: Libraries
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libxi6 libxxf86vm1 libxfixes3 libxrender1 libgl1 libxkbcommon0 libsm6 libegl1
+      - name: Render
+        run: ./blender/blender -b -noaudio --python-exit-code 1 -P cg/dog2.py -- ${{ matrix.chunk }} 20
+      - name: Commit result
+        run: |
+          [ -n "$(ls cg/out 2>/dev/null)" ] || exit 0
+          d=cg/renders2/run_${{ github.run_number }}
+          mkdir -p $d && cp cg/out/* $d/
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add $d && git commit -q -m "cg: レンダリング結果 (${{ matrix.chunk }})"
+          for i in 1 2 3 4 5 6 7 8 9 10; do
+            git pull -q --rebase origin main && git push -q && exit 0
+            sleep $((RANDOM % 8 + 2))
+          done
+          exit 1
