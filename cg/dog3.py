@@ -88,8 +88,8 @@ def eye_mat():
     mul = nt.nodes.new("ShaderNodeVectorMath"); mul.operation = 'MULTIPLY'; mul.inputs[1].default_value = (2.0, 0.0, 2.0)
     ln = nt.nodes.new("ShaderNodeVectorMath"); ln.operation = 'LENGTH'
     cr = nt.nodes.new("ShaderNodeValToRGB"); e = cr.color_ramp.elements
-    e[0].position = 0.34; e[0].color = (0.0, 0.0, 0.0, 1); e[1].position = 0.46; e[1].color = (0.022, 0.010, 0.004, 1)
-    e2 = cr.color_ramp.elements.new(0.72); e2.color = (0.012, 0.006, 0.003, 1)
+    e[0].position = 0.34; e[0].color = (0.0, 0.0, 0.0, 1); e[1].position = 0.46; e[1].color = (0.012, 0.005, 0.002, 1)
+    e2 = cr.color_ramp.elements.new(0.72); e2.color = (0.006, 0.003, 0.002, 1)
     e3 = cr.color_ramp.elements.new(0.84); e3.color = (0.004, 0.003, 0.003, 1)
     nt.links.new(tc.outputs["Generated"], sub.inputs[0]); nt.links.new(sub.outputs[0], mul.inputs[0]); nt.links.new(mul.outputs[0], ln.inputs[0])
     nt.links.new(ln.outputs["Value"], cr.inputs["Fac"]); nt.links.new(cr.outputs["Color"], b.inputs["Base Color"])
@@ -100,8 +100,11 @@ M_SKIN, M_FUR = skin_mat(), hair_mat(rand=0.07, root=0.90)
 M_SILK = hair_mat("silk", rough=0.26, radial=0.40, rand=0.10, root=0.72, attr="colv")
 M_FACE = hair_mat("facefur", rough=0.42, radial=0.6, rand=0.08, root=0.86, attr="colv")
 M_EYE = eye_mat()
-M_NOSE = P("nose", (0.006, 0.005, 0.005), 0.58, coat=0.0)
-try: M_NOSE.node_tree.nodes["Principled BSDF"].inputs["Specular IOR Level"].default_value = 0.3
+M_NOSE = P("nose", (0.005, 0.004, 0.004), 0.42, coat=0.0)
+_nt = M_NOSE.node_tree; _nz = _nt.nodes.new("ShaderNodeTexNoise"); _nz.inputs["Scale"].default_value = 260.0
+_bp = _nt.nodes.new("ShaderNodeBump"); _bp.inputs["Strength"].default_value = 0.5; _bp.inputs["Distance"].default_value = 0.004
+_nt.links.new(_nz.outputs["Fac"], _bp.inputs["Height"]); _nt.links.new(_bp.outputs["Normal"], _nt.nodes["Principled BSDF"].inputs["Normal"])
+try: M_NOSE.node_tree.nodes["Principled BSDF"].inputs["Specular IOR Level"].default_value = 0.45
 except Exception as e: print("nose spec", e)
 M_LID = P("lid", (0.028, 0.018, 0.014), 0.7)
 M_MOUTH = P("mouth", (0.16, 0.03, 0.04), 0.55)
@@ -163,8 +166,9 @@ TAILP = [(0, 0.19, 0.38), (0, 0.36, 0.44), (0, 0.48, 0.58), (0, 0.50, 0.76)]
 SH = lambda sx: (0.135 * sx, -0.13, 0.93); EL = lambda sx: (0.17 * sx, -0.21, 0.77); WR = lambda sx: (0.175 * sx, -0.31, 0.64)
 PAW = lambda sx: (0.175 * sx, -0.35, 0.55)
 HIP = lambda sx: (0.16 * sx, 0.03, 0.32); KNEE = lambda sx: (0.205 * sx, -0.10, 0.09); HOCK = lambda sx: (0.19 * sx, 0.05, -0.11); ANK = lambda sx: (0.19 * sx, 0.0, -0.25)
-ell((0, -0.03, 0.90), (0.205, 0.215, 0.24))                   # chest: narrow shoulders
-ell((0, -0.01, 0.62), (0.255, 0.245, 0.28))                   # ribs / belly: the widest part (pear shape)
+ell((0, -0.03, 0.89), (0.215, 0.22, 0.25))                    # chest: narrow shoulders
+ell((0, -0.02, 0.72), (0.235, 0.235, 0.22))                   # ribs
+ell((0, -0.01, 0.56), (0.25, 0.24, 0.24))                     # belly
 ell((0, 0.03, 0.38), (0.275, 0.25, 0.22))                     # loin / hips
 limb((0, -0.02, 1.00), (0, -0.04, 1.17), 0.175, 0.185, 4)     # neck: short and thick, the head sits on the chest ruff
 ell(H, (0.345, 0.315, 0.29))                                  # skull
@@ -254,7 +258,9 @@ def coat_color(p, n):
     if tail_w(p) > 0.3: return WHITE
     # body: creamy white, light apricot over the back and rump
     back = sstep(0.0, 0.14, p.y) * sstep(0.16, 0.32, p.z) * sstep(1.08, 0.96, p.z)
-    return tuple(WHITE[i] * (1 - 0.8 * back) + APRI[i] * 0.8 * back for i in range(3))
+    c = tuple(WHITE[i] * (1 - 0.8 * back) + APRI[i] * 0.8 * back for i in range(3))
+    w = 0.5 + 0.5 * math.sin(p.x * 9 + 1.0) * math.cos(p.z * 7 + p.y * 5)        # faint warm / cool drift so the white is not one flat value
+    return (c[0] * (1 - 0.02 * w), c[1] * (1 - 0.045 * w), c[2] * (1 - 0.09 * w))
 
 
 def coat_len(p):
@@ -385,8 +391,8 @@ for i, s in enumerate(("L", "R")):
     bind(sph("eye" + s, EYE[i], (EYE_R,) * 3, [M_EYE]), "head")
     bind(hemi("lidU" + s, EYE[i], EYE_R * 1.04, True, M_LID), "lidU." + s)
     bind(hemi("lidD" + s, EYE[i], EYE_R * 1.04, False, M_LID), "lidD." + s)
-bind(sph("nose", NOSE, (0.064, 0.036, 0.044), [M_NOSE]), "head")
-for sx in (1, -1): bind(sph("nostril", (0.024 * sx, NOSE.y - 0.028, NOSE.z - 0.012), (0.015, 0.011, 0.011), [P("nostril" + str(sx), (0.002, 0.002, 0.002), 0.9)]), "head")
+bind(sph("nose", NOSE, (0.055, 0.032, 0.038), [M_NOSE]), "head")
+for sx in (1, -1): bind(sph("nostril", (0.023 * sx, NOSE.y - 0.025, NOSE.z - 0.010), (0.014, 0.010, 0.012), [P("nostril" + str(sx), (0.002, 0.002, 0.002), 0.9)]), "head")
 bind(sph("roof", (0, -0.325, 1.248), (0.115, 0.09, 0.014), [M_MOUTH]), "head")
 chin = sph("chin", (0, -0.335, 1.199), (0.118, 0.095, 0.040), [M_SKIN, M_FUR])
 cv = chin.data.vertex_colors.new(name="Col")
@@ -420,7 +426,7 @@ def bob_w(p):
     ax = abs(p.x); e = p - EARC(1 if p.x > 0 else -1)
     q = math.sqrt((e.x / 0.115) ** 2 + (e.y / 0.19) ** 2 + (e.z / 0.21) ** 2)
     onear = sstep(1.12, 1.0, q) * sstep(0.26, 0.30, ax)
-    crown = sstep(0.13, 0.20, ax) * sstep(-0.29, -0.21, p.y) * sstep(1.41, 1.47, p.z) * sstep(0.30, 0.22, p.y)
+    crown = sstep(0.13, 0.20, ax) * sstep(-0.215, -0.14, p.y) * sstep(1.42, 1.48, p.z) * sstep(0.30, 0.22, p.y)
     return max(onear, crown)
 
 
@@ -542,7 +548,7 @@ sgn = np.where(Pp[:, 0] >= 0, 1.0, -1.0)
 side = np.clip(np.abs(Pp[:, 0]) / 0.10, 0.15, 1.0)
 flow = np.stack([sgn * side * 0.9, np.full(n_s, -0.25), np.full(n_s, -0.55)], 1)
 L = (0.065 + 0.06 * rng.random(n_s)) * (0.7 + 0.3 * side)
-pts = grow(Pp, Nn, L, unit(flow), np.full(n_s, 0.30), np.full(n_s, 0.50), 9, jit=0.06, lock=lockv(Pp, 70, 0.12))
+pts = grow(Pp, Nn, L * 1.25, unit(flow), np.full(n_s, 0.22), np.full(n_s, 0.95), 10, jit=0.07, lock=lockv(Pp, 60, 0.20))
 cream = np.array(WHITE) * 0.97
 Cs = (0.45 * Cc + 0.55 * cream) * rng.uniform(0.92, 1.05, (n_s, 1))
 make_curves("g_stache", pts, Cs.clip(0, 1), 0.0017, 0.0005, M_FACE, "head")
@@ -557,15 +563,16 @@ def curl_in(q):                                          # the tips of the bob t
     return np.stack([-np.sign(q[:, 0]) * k, np.zeros(len(q)), np.zeros(len(q))], 1)
 
 
-pts = grow(Pp, Nn, np.full(n_b, 0.70), flow, np.full(n_b, 0.28), np.full(n_b, 0.75), 24, margin=0.012, jit=0.02, lock=lockv(Pp, 30, 0.035), bend=curl_in)
+pts = grow(Pp, Nn, np.full(n_b, 0.70), flow, np.full(n_b, 0.28), np.full(n_b, 0.75), 24, margin=0.012, jit=0.03, lock=lockv(Pp, 34, 0.055), bend=curl_in)
 ang = np.arctan2(Pp[:, 1] + 0.03, np.abs(Pp[:, 0]))
 zc = Z_BOB + 0.016 * lump(Pp, 22, 3.0) + rng.normal(0, 0.009, n_b) + 0.05 * np.clip(np.abs(ang) / 1.2, 0, 1) ** 2   # rounded, slightly uneven hem
 pts = cut_at(pts, zc)
 lk = lump(Pp, 38, 5.0); dk = lump(Pp, 17, 9.0)
 tan_, apri_, brown_ = np.array(TAN), np.array(APRI), np.array(BROWN)
-Cb = tan_[None, :] * (1 - 0.35 * np.clip(lk, 0, 1)[:, None]) + apri_[None, :] * 0.35 * np.clip(lk, 0, 1)[:, None]
-k_d = (0.55 * np.clip(dk - 0.35, 0, 1) / 0.65)[:, None]; Cb = Cb * (1 - k_d) + brown_[None, :] * k_d
-Cb = Cb * rng.uniform(0.88, 1.08, (n_b, 1))
+tan_ = tan_ * np.array([0.92, 0.84, 0.74])
+Cb = tan_[None, :] * (1 - 0.30 * np.clip(lk, 0, 1)[:, None]) + apri_[None, :] * 0.30 * np.clip(lk, 0, 1)[:, None]
+k_d = (0.75 * np.clip(dk - 0.15, 0, 1) / 0.85)[:, None]; Cb = Cb * (1 - k_d) + brown_[None, :] * k_d
+Cb = Cb * rng.uniform(0.80, 1.10, (n_b, 1))
 for sx, sd in ((1, "L"), (-1, "R")):
     m = (Pp[:, 0] > 0) if sx > 0 else (Pp[:, 0] <= 0)
     make_curves("g_ear" + sd, pts[m], Cb[m].clip(0, 1), 0.0015, 0.0008, M_SILK, "ear1." + sd)
@@ -599,7 +606,7 @@ def fur(o, name, n, length, dens=None, leng=None, align=(0, 0, 0), normal=1.0, c
     return ps
 
 
-fur(body, "coat", 60000, 0.066, "d_coat", "len", align=(0, 0, -0.2), normal=1.0, child=20, clump=0.7, curl=0.008, rough=0.012, rough2=0.008,
+fur(body, "coat", 60000, 0.066, "d_coat", "len", align=(0, 0, -0.2), normal=1.0, child=26, clump=0.35, curl=0.008, rough=0.016, rough2=0.012,
     freq=6.0, lrand=0.2, rend=0.008, rad=0.0021, seed=1)
 fur(body, "tail", 3200, 0.30, "d_tail", None, align=(0, 0.1, -0.6), normal=0.8, child=18, clump=0.4, rough=0.03, lrand=0.15, mat=2, seed=3)
 fur(chin, "chinfur", 1500, 0.085, "top_excl", None, align=(0, -0.2, -0.9), normal=0.5, child=14, clump=0.4, lrand=0.2, seed=5)
