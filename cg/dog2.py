@@ -91,7 +91,7 @@ def lin(c): return tuple((v / 255.0) ** 2.2 for v in c)
 
 
 # palette measured from the photos (sRGB) -> linear
-def lift(c): return tuple(v ** 0.7 for v in c)
+def lift(c): return tuple(v ** 0.88 for v in c)
 
 
 WHITE = lin((246, 242, 234)); APRI = lift(lin((232, 214, 190))); TAN = lift(lin((206, 168, 124))); BROWN = lift(lin((140, 96, 64))); RIM = (0.05, 0.03, 0.025)
@@ -109,7 +109,9 @@ def photo(p):
     c = FSM[int(v / KB), int(u / KB)]
     lum = sum(float(x) for x in c) / 3
     c = [lum + (float(x) - lum) * 0.85 for x in c]                 # a little less saturated
-    return tuple(min(1.0, max(0.0, x) ** 1.15) for x in c)       # hair BSDF darkens: feed it a lifted colour
+    if lum < 0.34:                                                # nose / lips / shadows in the photo: never feed black to the fur
+        k = (0.34 - lum) / 0.34; c = [c[i] * (1 - k) + (0.50, 0.36, 0.27)[i] * k for i in range(3)]
+    return tuple(min(1.0, max(0.0, x) ** 1.7) for x in c)        # sRGB -> a slightly lifted linear colour (hair BSDF darkens)
 
 # =====================================================================================
 # body mesh: ellipsoids + tapered limbs, fused by voxel remesh
@@ -233,7 +235,7 @@ def coat_len(p):
         bridge = sstep(0.12, 0.05, abs(p.x)) * sstep(-0.22, -0.30, p.y) * sstep(1.36, 1.42, p.z) * sstep(1.52, 1.46, p.z)
         l = 0.75 * (1 - bridge) + 0.28 * bridge
         l *= 0.25 + 0.75 * sstep(0.05, 0.13, near_eye)
-        l = max(l, 0.9 * sstep(-0.05, 0.10, p.y))                      # back of the head: fuller
+        l = max(l, 0.9 * sstep(-0.05, 0.10, p.y), 0.95 * sstep(1.52, 1.60, p.z))   # back and top of the head: fuller
         return l
     if p.z < 0.13: return 0.55                                        # feet
     paw = min((p - Vector((0.395, -0.09, 0.565))).length, (p - Vector((-0.395, -0.09, 0.565))).length)
@@ -251,7 +253,7 @@ for v in me.vertices:
     top, side, st = head_parts(p)
     wl = sstep(-0.025, 0.025, p.x)
     VG["d_tail"].add([v.index], t, 'REPLACE')
-    VG["d_coat"].add([v.index], max(0.0, (1 - top) * (1 - side) * (1 - st) * (1 - sstep(0.3, 0.7, t)) * f), 'REPLACE')
+    VG["d_coat"].add([v.index], max(0.0, (1 - side) * (1 - st) * (1 - sstep(0.3, 0.7, t)) * f), 'REPLACE')
     for nm, w in (("d_top", top), ("d_side", side), ("d_st", st * f)):
         VG[nm + "L"].add([v.index], w * wl, 'REPLACE'); VG[nm + "R"].add([v.index], w * (1 - wl), 'REPLACE')
     VG["len"].add([v.index], min(1.0, coat_len(p)), 'REPLACE')
@@ -363,7 +365,7 @@ chin = sph("chin", (0, -0.335, 1.199), (0.118, 0.095, 0.040), [M_SKIN, M_FUR])
 cv = chin.data.vertex_colors.new(name="Col")
 for d in cv.data: d.color = (*lin((226, 204, 180)), 1)
 tg = chin.vertex_groups.new(name="top_excl")
-for v in chin.data.vertices: tg.add([v.index], sstep(0.012, -0.004, v.co.z * 0.040), 'REPLACE')
+for v in chin.data.vertices: tg.add([v.index], sstep(0.034, 0.022, v.co.z * 0.040), 'REPLACE')
 bind(chin, "jaw")
 bind(sph("mouth_in", (0, -0.325, 1.237), (0.105, 0.088, 0.012), [M_MOUTH]), "jaw")
 bind(sph("tongue", (0, -0.335, 1.249), (0.055, 0.088, 0.014), [M_TONGUE]), "tongue")
@@ -404,8 +406,8 @@ def fur(o, name, n, length, dens=None, leng=None, align=(0, 0, 0), normal=1.0, c
 
 fur(body, "coat", 22000, 0.12, "d_coat", "len", align=(0, 0, -0.45), normal=0.9, child=16, clump=0.6, curl=0.014, rough=0.03, seed=1)
 for sx, sd in ((1, "L"), (-1, "R")):
-    fur(body, "top" + sd, 1800, 0.20, "d_top" + sd, None, align=(0.42 * sx, 0.0, -1.0), normal=0.30, child=16, clump=0.5, rough=0.03, seed=10 + sx)
-    fur(body, "side" + sd, 3400, 0.25, "d_side" + sd, None, align=(0.30 * sx, 0.0, -1.2), normal=0.35, child=16, clump=0.55, rough=0.04, curl=0.004, seed=20 + sx)
+    fur(body, "top" + sd, 2600, 0.20, "d_top" + sd, None, align=(0.42 * sx, 0.0, -1.0), normal=0.30, child=16, clump=0.5, rough=0.03, seed=10 + sx)
+    fur(body, "side" + sd, 4200, 0.26, "d_side" + sd, None, align=(0.30 * sx, 0.0, -1.2), normal=0.35, child=16, clump=0.55, rough=0.04, curl=0.004, seed=20 + sx)
     fur(body, "st" + sd, 1100, 0.135, "d_st" + sd, None, align=(0.75 * sx, -0.25, -0.65), normal=0.45, child=14, clump=0.55, rough=0.03, seed=30 + sx)
 fur(body, "tail", 2400, 0.30, "d_tail", None, align=(0, -0.25, 0.25), normal=1.0, child=16, clump=0.35, rough=0.06, curl=0.008, seed=3)
 fur(chin, "chinfur", 1100, 0.085, "top_excl", None, align=(0, -0.2, -0.9), normal=0.5, child=12, clump=0.5, seed=5)
