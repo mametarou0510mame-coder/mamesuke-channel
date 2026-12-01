@@ -7,7 +7,7 @@ import numpy as np, cv2
 from PIL import Image, ImageDraw
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, f"{ROOT}/vlog")
-from engine import telop, subtitle, label_box, font, wav_dur, mix, loudnorm, SCR
+from engine import telop, subtitle, label_box, font, wav_dur, mix, loudnorm, read_wav, SCR
 import sound as S
 
 MODE = sys.argv[1] if len(sys.argv) > 1 else 'v'
@@ -22,7 +22,7 @@ def load(p):
     return np.frombuffer(raw, np.uint8).reshape(-1, 720, 1280, 3)
 
 
-CL = {'a': load(f"{SRC}/a.mp4"), 'b': load(f"{SRC}/b.mp4")}
+CL = {'a': load(f"{SRC}/a.mp4"), 'b': load(f"{SRC}/b.mp4"), 'c': load(f"{SRC}/c.mp4"), 'd': load(f"{SRC}/d.mp4")}
 
 # shots: clip, first frame, last frame, crop centre x (0..1), zoom from → to
 SHOT = {
@@ -34,29 +34,54 @@ SHOT = {
     'side':   ('b', 96, 143, 0.50, 1.00, 1.05),    # 横からモニターを見る
     'pushB':  ('b', 146, 196, 0.50, 1.00, 1.00),   # 寄りながら口を開く
     'smileB': ('b', 196, 239, 0.50, 1.00, 1.04),   # 笑顔
+    'talk':   ('d', 96, 340, 0.51, 1.00, 1.00),    # 口を動かして話す（声の強さに合わせて進める）。96コマ目からカメラが落ち着く
+    'talkZ':  ('c', 92, 239, 0.51, 1.12, 1.12),    # 別テイクを少し寄りで
+    'bow':    ('d', 345, 472, 0.51, 1.00, 1.00),   # お辞儀（1回だけ再生）
 }
 # (voice id, shot, 見出し, 字幕)
 ROWS = [
-    ("K01", "idle",   "速報　全国のシーズー 一斉ストライキ", "速報です。|全国のシーズーたちが、|一斉に|ストライキに|突入しました。"),
-    ("K02", "push",   "速報　全国のシーズー 一斉ストライキ", "原因は、|飼い主が|ちゅ～るを|くれないことへの|不満と|みられています。"),
+    ("K01", "talk",   "速報　全国のシーズー 一斉ストライキ", "速報です。|全国のシーズーたちが、|一斉に|ストライキに|突入しました。"),
+    ("K02", "talk",   "速報　全国のシーズー 一斉ストライキ", "原因は、|飼い主が|ちゅ～るを|くれないことへの|不満と|みられています。"),
     ("K03", "side",   "「お手」「おすわり」を全面拒否", "ストライキの内容は、|「お手」|「おすわり」の|全面拒否。"),
-    ("K04", "tilt",   "散歩中に寝そべる「動かない作戦」", "さらに|一部の地域では、|散歩中に|突然寝そべる|「動かない作戦」も|確認されています。"),
-    ("K05", "push",   "要求は「ちゅ～るを1日3本に」", "シーズー労働組合は、|「ちゅ～るを|1日3本に|増やすこと」を|要求しています。"),
-    ("K06", "tilt",   "飼い主側「あげすぎは体に良くない」", "これに対し|飼い主側は|「あげすぎは|体に良くない」と主張。|交渉は|難航しています。"),
-    ("K07", "pushB",  "袋を開ける音で 全員が職場復帰", "なお、|ちゅ～るの袋を|開ける音が|したとたん、|全員が|職場に復帰したとの|情報が|入っています。"),
+    ("K04", "talkZ",   "散歩中に寝そべる「動かない作戦」", "さらに|一部の地域では、|散歩中に|突然寝そべる|「動かない作戦」も|確認されています。"),
+    ("K05", "talk",   "要求は「ちゅ～るを1日3本に」", "シーズー労働組合は、|「ちゅ～るを|1日3本に|増やすこと」を|要求しています。"),
+    ("K06", "talkZ",   "飼い主側「あげすぎは体に良くない」", "これに対し|飼い主側は|「あげすぎは|体に良くない」と主張。|交渉は|難航しています。"),
+    ("K07", "talk",  "袋を開ける音で 全員が職場復帰", "なお、|ちゅ～るの袋を|開ける音が|したとたん、|全員が|職場に復帰したとの|情報が|入っています。"),
     ("K08", "laugh",  "ストライキ わずか3秒で終結", "……ストライキは、|わずか3秒で|終わったもようです。"),
-    ("K09", "smileB", "以上 まめすけNEWSでした", "以上、まめすけニュースでした。"),
+    ("K09", "bow", "以上 まめすけNEWSでした", "以上、まめすけニュースでした。"),
     ("K10", "smileA", "キャスターもストライキ中？", "……ちなみに、|ぼくも|ストライキ中です。|ちゅ～る、|まだですか？"),
 ]
 VO = f"{ROOT}/voices/strike"
 INTRO, GAP, TAIL = 1.5, 0.38, 1.3
 
+EXTRA = {'K09': 2.6}          # お辞儀が終わるまで待つ
 # ---- timeline
 T = []; t = INTRO
 for vid, shot, head, cap in ROWS:
-    d = wav_dur(f"{VO}/{vid}.wav"); T.append((t, t + d + GAP, vid, shot, head, cap, d)); t += d + GAP
+    d = wav_dur(f"{VO}/{vid}.wav"); g = GAP + EXTRA.get(vid, 0); T.append((t, t + d + g, vid, shot, head, cap, d)); t += d + g
 TOTAL = t + TAIL
 NF = int(TOTAL * FPS)
+
+# ---- talking shot: the clip advances while the voice is sounding and almost stops in the pauses,
+# so the mouth moves with the narration. Position runs 0→239 once (camera pushes in), then swings inside the steady part.
+_sr = 48000; _vo = np.zeros(int((TOTAL + 1) * _sr))
+for t0, t1, vid, shot, head, cap, d in T:
+    x = read_wav(f"{VO}/{vid}.wav", _sr); i0 = int(t0 * _sr); _vo[i0:i0 + len(x)] += x[:len(_vo) - i0]
+_hop = _sr // FPS
+ENV = np.array([np.sqrt((_vo[i * _hop:(i + 1) * _hop] ** 2).mean() + 1e-12) for i in range(NF + 2)])
+ENV = np.clip(ENV / (np.percentile(ENV[ENV > 0.005], 75) + 1e-9), 0, 1.3)
+ENV = np.convolve(ENV, np.ones(3) / 3, 'same')
+TALKPOS = np.zeros(NF + 2); _p = 0.0
+for i in range(NF + 2):
+    tt = i / FPS
+    row = next((r for r in T if r[0] <= tt < r[1]), None)
+    if tt < INTRO: _p += 0.9                                  # opening: plain push-in
+    elif row is not None and row[3].startswith('talk'): _p += 0.10 + 1.15 * min(1.0, ENV[i])
+    TALKPOS[i] = _p
+def talk_index(p, steady0, end):
+    """run 0→end once (the camera pushes in), then swing back and forth inside the steady part"""
+    if p <= end: return int(round(p))
+    return end - pingpong(int(round(p - end)), end - steady0 + 1)
 
 
 def pingpong(k, n):
@@ -65,8 +90,10 @@ def pingpong(k, n):
     m = k % (2 * (n - 1)); return m if m < n else 2 * (n - 1) - m
 
 
-def src_frame(shot, k, prog):
+def src_frame(shot, k, prog, i=0):
     clip, f0, f1, cx, z0, z1 = SHOT[shot]
+    if shot.startswith('talk'): return CL[clip][talk_index(TALKPOS[i], f0, f1)], cx, z0
+    if shot == 'bow': return CL[clip][min(f1, f0 + k)], cx, z0
     f = CL[clip][f0 + pingpong(k, f1 - f0 + 1)]
     return f, cx, z0 + (z1 - z0) * prog
 
@@ -142,7 +169,8 @@ def frame(i):
     k = i - int((t0 if tt >= INTRO else 0) * FPS)
     if tt >= T[-1][1]: k = i - int(T[-1][0] * FPS)
     prog = min(1.0, max(0.0, (tt - t0) / (t1 - t0)))
-    f, cx, z = src_frame(shot, k, prog)
+    if tt < INTRO: shot = 'talk'
+    f, cx, z = src_frame(shot, k, prog, i)
     if MODE == 'v':
         out = BG.copy()
         out[VY:VY + VH] = crop(f, cx, z, W, VH)
@@ -197,7 +225,7 @@ if __name__ == '__main__':
     ses.append((S.se_chime(), T[-2][0] - 0.1, 0.4))
     mixp = mix(TOTAL, [(f"{VO}/{r[2]}.wav", r[0]) for r in T], ses, track, bgm_gain=0.30, duck=0.40, out=f"{SRC}/mix_{MODE}.wav")
     loudnorm(mixp, f"{SRC}/mixn_{MODE}.wav")
-    name = "まめすけNEWS_実写キャスター版_ちゅ～るストライキ_" + ("縦" if MODE == 'v' else "横") + ".mp4"
+    name = "まめすけNEWS_読むキャスター版_ちゅ～るストライキ_" + ("縦" if MODE == 'v' else "横") + ".mp4"
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', silent, '-i', f"{SRC}/mixn_{MODE}.wav", '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k',
                     '-shortest', '-movflags', '+faststart', f"{OUT}/{name}"], check=True)
     print(f"{OUT}/{name}", round(TOTAL, 1))
