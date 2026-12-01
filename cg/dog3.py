@@ -100,7 +100,9 @@ M_SKIN, M_FUR = skin_mat(), hair_mat(rand=0.07, root=0.90)
 M_SILK = hair_mat("silk", rough=0.26, radial=0.40, rand=0.10, root=0.72, attr="colv")
 M_FACE = hair_mat("facefur", rough=0.42, radial=0.6, rand=0.08, root=0.86, attr="colv")
 M_EYE = eye_mat()
-M_NOSE = P("nose", (0.008, 0.007, 0.007), 0.46, coat=0.05)
+M_NOSE = P("nose", (0.006, 0.005, 0.005), 0.58, coat=0.0)
+try: M_NOSE.node_tree.nodes["Principled BSDF"].inputs["Specular IOR Level"].default_value = 0.3
+except Exception as e: print("nose spec", e)
 M_LID = P("lid", (0.028, 0.018, 0.014), 0.7)
 M_MOUTH = P("mouth", (0.16, 0.03, 0.04), 0.55)
 M_TONGUE = P("tongue", (0.90, 0.38, 0.44), 0.35, coat=0.3)
@@ -114,7 +116,7 @@ def lin(c): return tuple((v / 255.0) ** 2.2 for v in c)
 def lift(c): return tuple(v ** 0.88 for v in c)
 
 
-WHITE = lin((252, 249, 243)); APRI = lift(lin((232, 214, 190))); TAN = lift(lin((206, 168, 124))); BROWN = lift(lin((140, 96, 64))); RIM = (0.05, 0.03, 0.025)
+WHITE = lin((251, 246, 236)); APRI = lift(lin((232, 214, 190))); TAN = lift(lin((206, 168, 124))); BROWN = lift(lin((140, 96, 64))); RIM = (0.05, 0.03, 0.025)
 # real front photo of まめすけ (looking straight at the camera): used for the face colours
 _img = bpy.data.images.load(os.path.abspath("cg/tex_face.jpg")); FW, FH = _img.size
 _px = np.array(_img.pixels[:], dtype=np.float32).reshape(FH, FW, 4)[::-1, :, :3]
@@ -262,7 +264,7 @@ def coat_len(p):
         l = 0.62 * (0.4 + 0.6 * sstep(0.05, 0.12, near_eye))
         return max(l, 0.95 * sstep(-0.05, 0.10, p.y), 0.95 * sstep(1.52, 1.60, p.z))
     paw = min((p - Vector(PAW(1))).length, (p - Vector(PAW(-1))).length)
-    if paw < 0.10 or p.z < -0.19: return 0.42                         # paws: very short, the toes stay readable
+    if paw < 0.10 or p.z < -0.19: return 0.6                         # paws: very short, the toes stay readable
     return 0.82 + 0.18 * sstep(-0.05, -0.15, p.y) * sstep(0.74, 0.90, p.z)
 
 
@@ -401,6 +403,7 @@ bind(sph("tongue", (0, -0.335, 1.249), (0.055, 0.088, 0.014), [M_TONGUE]), "tong
 # face hair, the bell shape of the ear hair and its straight cut are fully under control.
 # =====================================================================================
 GROOMS = []
+GROOM_GAMMA = JOB.get("groom_gamma", 2.0)
 rng = np.random.default_rng(7)
 me.calc_loop_triangles()
 VCO = np.array([v.co[:] for v in me.vertices]); VNO = np.array([v.normal[:] for v in me.vertices])
@@ -422,7 +425,7 @@ def bob_w(p):
 
 
 def st_w(p):
-    return sstep(-0.26, -0.30, p.y) * sstep(1.365, 1.335, p.z) * sstep(1.20, 1.23, p.z) * sstep(0.24, 0.19, abs(p.x))
+    return sstep(-0.27, -0.31, p.y) * sstep(1.345, 1.32, p.z) * sstep(1.21, 1.24, p.z) * sstep(0.22, 0.17, abs(p.x))
 
 
 W_BOB = np.zeros(len(VCO)); W_ST = np.zeros(len(VCO)); W_FACE = np.zeros(len(VCO)); V_LEN = np.zeros(len(VCO)); V_LIFT = np.zeros(len(VCO))
@@ -503,7 +506,7 @@ def make_curves(name, pts, col, r0, r1, mat, bone):
     ra = cu.attributes.get("radius") or cu.attributes.new("radius", 'FLOAT', 'POINT')
     ra.data.foreach_set("value", np.tile(np.linspace(r0, r1, K), n).astype(np.float32))
     ca = cu.attributes.new("colv", 'FLOAT_VECTOR', 'POINT')
-    ca.data.foreach_set("vector", np.repeat(col, K, axis=0).reshape(-1).astype(np.float32))
+    ca.data.foreach_set("vector", (np.repeat(col, K, axis=0) ** GROOM_GAMMA).reshape(-1).astype(np.float32))   # strands render paler than the value given
     ob = bpy.data.objects.new(name, cu); bpy.context.collection.objects.link(ob); cu.materials.append(mat)
     b = ad.bones[bone]; ob.parent = arm; ob.parent_type = 'BONE'; ob.parent_bone = bone
     ob.matrix_parent_inverse = (arm.matrix_world @ b.matrix_local @ Matrix.Translation((0, b.length, 0))).inverted()
@@ -533,12 +536,12 @@ Cc = Cc * (1 + 0.07 * lump(Pp, 60, 1.0)[:, None]) * rng.uniform(0.92, 1.06, (n_f
 make_curves("g_face", pts, Cc.clip(0, 1), 0.0017, 0.0005, M_FACE, "head")
 
 # 2) moustache: grows sideways off the muzzle and droops
-n_s = int(22000 * Q)
+n_s = int(15000 * Q)
 Pp, Nn, Cc, ip = scatter(n_s, W_ST)
 sgn = np.where(Pp[:, 0] >= 0, 1.0, -1.0)
 side = np.clip(np.abs(Pp[:, 0]) / 0.10, 0.15, 1.0)
 flow = np.stack([sgn * side * 0.9, np.full(n_s, -0.25), np.full(n_s, -0.55)], 1)
-L = (0.09 + 0.07 * rng.random(n_s)) * (0.75 + 0.25 * side)
+L = (0.065 + 0.06 * rng.random(n_s)) * (0.7 + 0.3 * side)
 pts = grow(Pp, Nn, L, unit(flow), np.full(n_s, 0.30), np.full(n_s, 0.50), 9, jit=0.06, lock=lockv(Pp, 70, 0.12))
 cream = np.array(WHITE) * 0.97
 Cs = (0.45 * Cc + 0.55 * cream) * rng.uniform(0.92, 1.05, (n_s, 1))
