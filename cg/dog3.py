@@ -100,11 +100,11 @@ M_SKIN, M_FUR = skin_mat(), hair_mat(rand=0.07, root=0.90)
 M_SILK = hair_mat("silk", rough=0.26, radial=0.40, rand=0.10, root=0.72, attr="colv")
 M_FACE = hair_mat("facefur", rough=0.42, radial=0.6, rand=0.08, root=0.86, attr="colv")
 M_EYE = eye_mat()
-M_NOSE = P("nose", (0.005, 0.004, 0.004), 0.42, coat=0.0)
+M_NOSE = P("nose", (0.003, 0.003, 0.003), 0.5, coat=0.0)
 _nt = M_NOSE.node_tree; _nz = _nt.nodes.new("ShaderNodeTexNoise"); _nz.inputs["Scale"].default_value = 260.0
-_bp = _nt.nodes.new("ShaderNodeBump"); _bp.inputs["Strength"].default_value = 0.5; _bp.inputs["Distance"].default_value = 0.004
+_bp = _nt.nodes.new("ShaderNodeBump"); _bp.inputs["Strength"].default_value = 0.25; _bp.inputs["Distance"].default_value = 0.004
 _nt.links.new(_nz.outputs["Fac"], _bp.inputs["Height"]); _nt.links.new(_bp.outputs["Normal"], _nt.nodes["Principled BSDF"].inputs["Normal"])
-try: M_NOSE.node_tree.nodes["Principled BSDF"].inputs["Specular IOR Level"].default_value = 0.45
+try: M_NOSE.node_tree.nodes["Principled BSDF"].inputs["Specular IOR Level"].default_value = 0.2
 except Exception as e: print("nose spec", e)
 M_LID = P("lid", (0.028, 0.018, 0.014), 0.7)
 M_MOUTH = P("mouth", (0.16, 0.03, 0.04), 0.55)
@@ -143,7 +143,7 @@ def photo(p):
 # =====================================================================================
 H = Vector((0, -0.05, 1.40))                       # head centre
 EYE = [Vector((0.135, -0.302, 1.425)), Vector((-0.135, -0.302, 1.425))]
-EYE_R = 0.054
+EYE_R = 0.050
 NOSE = Vector((0, -0.440, 1.340))
 MOUTH = Vector((0, -0.36, 1.232))                  # opening under the muzzle
 parts = []
@@ -546,9 +546,9 @@ n_s = int(15000 * Q)
 Pp, Nn, Cc, ip = scatter(n_s, W_ST)
 sgn = np.where(Pp[:, 0] >= 0, 1.0, -1.0)
 side = np.clip(np.abs(Pp[:, 0]) / 0.10, 0.15, 1.0)
-flow = np.stack([sgn * side * 0.9, np.full(n_s, -0.25), np.full(n_s, -0.55)], 1)
+flow = np.stack([sgn * side * 1.1, np.full(n_s, -0.25), np.full(n_s, -0.40)], 1)
 L = (0.065 + 0.06 * rng.random(n_s)) * (0.7 + 0.3 * side)
-pts = grow(Pp, Nn, L * 1.25, unit(flow), np.full(n_s, 0.22), np.full(n_s, 0.95), 10, jit=0.07, lock=lockv(Pp, 60, 0.20))
+pts = grow(Pp, Nn, L * 0.95, unit(flow), np.full(n_s, 0.30), np.full(n_s, 0.60), 10, jit=0.09, lock=lockv(Pp, 60, 0.22))
 cream = np.array(WHITE) * 0.97
 Cs = (0.45 * Cc + 0.55 * cream) * rng.uniform(0.92, 1.05, (n_s, 1))
 make_curves("g_stache", pts, Cs.clip(0, 1), 0.0017, 0.0005, M_FACE, "head")
