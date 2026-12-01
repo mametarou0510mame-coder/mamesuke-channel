@@ -99,18 +99,30 @@ EVF = [next((k for k, e in enumerate(EV) if e[0] <= i / FPS < e[1]), len(EV) - 1
 # ---------------------------------------------------------------- lip sync (talk frames)
 S0, S1 = 96, 340                                   # steady part of the talking clip
 NS = S1 - S0 + 1
+# nose position in every frame (the mouth patch is pinned to the nose, so it follows the head)
+_ref = 150; _tpl = cv2.cvtColor(D[_ref][270:335, 585:670], cv2.COLOR_RGB2GRAY)
+NOSE = np.zeros((NS, 2), np.float32)
+for i in range(S0, S1 + 1):
+    g = cv2.cvtColor(D[i][200:420, 500:760], cv2.COLOR_RGB2GRAY); r = cv2.matchTemplate(g, _tpl, cv2.TM_CCOEFF_NORMED)
+    _, _, _, (mx, my) = cv2.minMaxLoc(r); fx = fy = 0.0
+    if 0 < mx < r.shape[1] - 1: d_ = r[my, mx - 1] - 2 * r[my, mx] + r[my, mx + 1]; fx = 0.5 * (r[my, mx - 1] - r[my, mx + 1]) / d_ if d_ else 0.0
+    if 0 < my < r.shape[0] - 1: d_ = r[my - 1, mx] - 2 * r[my, mx] + r[my + 1, mx]; fy = 0.5 * (r[my - 1, mx] - r[my + 1, mx]) / d_ if d_ else 0.0
+    NOSE[i - S0] = (500 + mx + fx + _tpl.shape[1] / 2, 200 + my + fy + _tpl.shape[0] / 2)
+print("nose range", NOSE.min(0).round(1), NOSE.max(0).round(1), flush=True)
+# mouth opening per frame: dark gap + pink tongue under the nose
 _op = []
 for i in range(S0, S1 + 1):
-    r = D[i][320:450, 530:710].astype(int); R, G, Bc = r[..., 0], r[..., 1], r[..., 2]
+    nx, ny = NOSE[i - S0].astype(int); r = D[i][ny + 22:ny + 150, nx - 90:nx + 90].astype(int); R, G, Bc = r[..., 0], r[..., 1], r[..., 2]
     _op.append(((R + G + Bc) < 110).sum() + 2.5 * ((R > 150) & (R - G > 45) & (R - Bc > 20) & (G < 170)).sum())
 _op = np.array(_op, float); OPEN = np.clip((_op - np.percentile(_op, 5)) / (np.percentile(_op, 95) - np.percentile(_op, 5)), 0, 1)
-_small = np.array([cv2.resize(cv2.cvtColor(D[i][120:560, 400:880], cv2.COLOR_RGB2GRAY), (48, 44)).astype(np.float32).ravel() for i in range(S0, S1 + 1)])
-_dm = np.abs(_small[:, None, :] - _small[None, :, :]).mean(2); _dm /= np.median(np.diag(_dm, 1)) + 1e-6
-TRANS = 0.55 + 0.35 * np.minimum(_dm[np.minimum(np.arange(NS) + 1, NS - 1)], _dm)      # jump: allowed, but only to a similar-looking frame
-for i in range(NS):
-    TRANS[i, i] = 0.30                                                                # hold
-    if i + 1 < NS: TRANS[i, i + 1] = 0.0                                              # play forward
-    if i - 1 >= 0: TRANS[i, i - 1] = 0.04                                             # play backward
+# head pose signature: eyes + nose area, aligned on the nose (two frames with a similar signature can swap mouths cleanly)
+def _sig(i):
+    nx, ny = NOSE[i - S0]; M = np.float32([[1, 0, 130 - nx], [0, 1, 150 - ny]])
+    return cv2.resize(cv2.cvtColor(cv2.warpAffine(D[i], M, (260, 190)), cv2.COLOR_RGB2GRAY), (52, 38)).astype(np.float32).ravel()
+_sg = np.array([_sig(i) for i in range(S0, S1 + 1)])
+POSE = np.abs(_sg[:, None, :] - _sg[None, :, :]).mean(2); POSE /= np.median(POSE) + 1e-6          # 0 = same pose, ~1 = typical difference
+_ii = np.arange(NS); TRANS = np.where(np.abs(_ii[:, None] - _ii[None, :]) <= 1, 0.0, 0.12) + 0.6 * np.abs(OPEN[:, None] - OPEN[None, :])
+
 # target mouth opening from the VOICEVOX phoneme timings (voices/baby/*.json): あ=大きく開く … ん・っ・間=閉じる
 import json
 VOW = {'a': 1.0, 'o': 0.78, 'e': 0.62, 'i': 0.36, 'u': 0.30, 'N': 0.05, 'cl': 0.0}
@@ -132,19 +144,22 @@ ENV = _acc.reshape(NF, _sub).mean(1)
 ENV = np.convolve(ENV, [0.2, 0.6, 0.2], 'same')
 
 
-def viterbi(target, first=None, last=None):
-    n = len(target); cost = np.full((n, NS), 1e9); back = np.zeros((n, NS), int)
-    data = 8.0 * (OPEN[None, :] - target[:, None]) ** 2
-    cost[0] = data[0] if first is None else np.where(np.arange(NS) == first, 0, 1e9)
+def viterbi(target, base):
+    """mouth frame for every output frame: opening matches the voice, head pose matches the head frame being shown"""
+    n = len(target); data = 8.0 * (OPEN[None, :] - target[:, None]) ** 2 + 1.0 * POSE[base - S0]
+    cost = data[0].copy(); back = np.zeros((n, NS), int)
     for k in range(1, n):
-        m = cost[k - 1][:, None] + TRANS; back[k] = m.argmin(0); cost[k] = m.min(0) + data[k]
-    s = int(cost[-1].argmin()) if last is None else last
-    path = [s]
-    for k in range(n - 1, 0, -1): s = back[k][s]; path.append(s)
+        m = cost[:, None] + TRANS; back[k] = m.argmin(0); cost = m.min(0) + data[k]
+    sidx = int(cost.argmin()); path = [sidx]
+    for k in range(n - 1, 0, -1): sidx = back[k][sidx]; path.append(sidx)
     return np.array(path[::-1])
 
 
-TALKF = np.zeros(NF, int)                           # source frame (in D) for every talk frame
+def pingpong(k, n):
+    m = k % (2 * (n - 1)); return m if m < n else 2 * (n - 1) - m
+
+
+BASEF = np.zeros(NF, int); MOUTHF = np.zeros(NF, int)      # head frame (plays naturally) and mouth frame (follows the voice)
 runs = []; i = 0
 while i < NF:
     if EV[EVF[i]][2] in ('talk', 'talkz'):
@@ -153,10 +168,28 @@ while i < NF:
         runs.append((i, j)); i = j
     else: i += 1
 for n_, (i, j) in enumerate(runs):
-    p = viterbi(ENV[i:j], first=0 if n_ == 0 else None, last=NS - 1 if n_ == len(runs) - 1 else None)
-    TALKF[i:j] = S0 + p
-    jumps = int((np.abs(np.diff(p)) > 1).sum()); err = float(np.abs(OPEN[p] - ENV[i:j]).mean())
-    print(f"talk run {i / FPS:.1f}-{j / FPS:.1f}s  jumps={jumps}  hold={int((np.diff(p) == 0).sum())}  mean|open-voice|={err:.2f}", flush=True)
+    n = j - i
+    if n_ == 0: base = S0 + np.array([pingpong(k, NS) for k in range(n)])                        # continues straight out of the push-in
+    elif n_ == len(runs) - 1: base = S1 - np.array([pingpong(k, NS) for k in range(n)])[::-1]    # ends where the bow begins
+    else: base = 150 + np.array([pingpong(k, NS - 60) for k in range(n)])
+    p = viterbi(ENV[i:j], base); BASEF[i:j] = base; MOUTHF[i:j] = S0 + p
+    print(f"talk run {i / FPS:.1f}-{j / FPS:.1f}s  mean|open-voice|={float(np.abs(OPEN[p] - ENV[i:j]).mean()):.2f}  mean pose diff={float(POSE[base - S0, p].mean()):.2f}", flush=True)
+
+# feathered mask around mouth + chin, positioned relative to the nose
+_yy, _xx = np.mgrid[0:720, 0:1280].astype(np.float32)
+
+
+def talk_frame(i):
+    b, m = BASEF[i], MOUTHF[i]
+    if b == m: return D[b]
+    nb, nm = NOSE[b - S0], NOSE[m - S0]
+    M = np.float32([[1, 0, nb[0] - nm[0]], [0, 1, nb[1] - nm[1]]])
+    src = cv2.warpAffine(D[m], M, (1280, 720), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+    cx, cy = nb[0] - 2, nb[1] + 92
+    r = np.sqrt(((_xx - cx) / 112.0) ** 2 + ((_yy - cy) / 74.0) ** 2)
+    a = np.clip((1.0 - r) / 0.42, 0, 1); a = (a * a * (3 - 2 * a))[..., None]
+    return (D[b] * (1 - a) + src * a).astype(np.uint8)
+
 
 # ---------------------------------------------------------------- monitor tracking (side shot)
 SIDE0, SIDE1 = 97, 143
@@ -190,11 +223,11 @@ def view(f, x0, y0, w, h):
     return cv2.warpAffine(f, M, (VW, VH), flags=cv2.INTER_LANCZOS4, borderMode=cv2.BORDER_REPLICATE)
 
 
-def anchor(idx, z=1.0, cx=0.51, cy=0.5):
+def anchor(idx, z=1.0, cx=0.51, cy=0.5, img=None):
     h = 720 / z; w = h * VW / VH
     if w > 1280: w = 1280; h = w * VH / VW
     x0 = min(max(cx * 1280 - w / 2, 0), 1280 - w); y0 = min(max(cy * 720 - h / 2, 0), 720 - h)
-    return sharpen(view(D[idx], x0, y0, w, h))
+    return sharpen(view(D[idx] if img is None else img, x0, y0, w, h))
 
 
 def side(k, prog):
@@ -255,8 +288,8 @@ def clipf(name, k, prog):
 def window(i):
     e = EV[EVF[i]]; t0, t1, kind, arg, rid = e; tt = i / FPS; k = i - int(round(t0 * FPS)); prog = (tt - t0) / max(1e-6, t1 - t0)
     if kind == 'intro': return anchor(S0 - int(round(INTRO * FPS)) + k)                 # the camera is still pushing in
-    if kind == 'talk': return anchor(TALKF[i])
-    if kind == 'talkz': return anchor(TALKF[i], z=1.14, cy=0.47)
+    if kind == 'talk': return anchor(0, img=talk_frame(i))
+    if kind == 'talkz': return anchor(0, z=1.14, cy=0.47, img=talk_frame(i))
     if kind == 'bow': return anchor(min(BOW1, BOW0 + k))
     if kind == 'side': return side(k, (tt - t0 - 0.75) / (t1 - t0 - 0.75))
     if kind == 'photo': return photo(arg[0], prog)
