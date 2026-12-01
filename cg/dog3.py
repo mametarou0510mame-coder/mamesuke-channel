@@ -58,7 +58,7 @@ def skin_mat():
     return m
 
 
-def hair_mat(name="fur", rough=0.45, radial=0.65, rand=0.18, root=0.80):
+def hair_mat(name="fur", rough=0.45, radial=0.65, rand=0.18, root=0.80, attr="Col"):
     m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree
     nt.nodes.remove(nt.nodes["Principled BSDF"])
     h = nt.nodes.new("ShaderNodeBsdfHairPrincipled")
@@ -68,13 +68,13 @@ def hair_mat(name="fur", rough=0.45, radial=0.65, rand=0.18, root=0.80):
     if "Radial Roughness" in h.inputs: h.inputs["Radial Roughness"].default_value = radial
     if "Random Roughness" in h.inputs: h.inputs["Random Roughness"].default_value = 0.3
     if "Random Color" in h.inputs: h.inputs["Random Color"].default_value = rand
-    a = nt.nodes.new("ShaderNodeAttribute"); a.attribute_name = "Col"
+    a = nt.nodes.new("ShaderNodeAttribute"); a.attribute_name = attr
     hi = nt.nodes.new("ShaderNodeHairInfo")
     ramp = nt.nodes.new("ShaderNodeMapRange"); ramp.inputs[1].default_value = 0.0; ramp.inputs[2].default_value = 0.7
     ramp.inputs[3].default_value = root; ramp.inputs[4].default_value = 1.0
     nt.links.new(hi.outputs["Intercept"], ramp.inputs[0])
     mx = nt.nodes.new("ShaderNodeMixRGB"); mx.blend_type = 'MULTIPLY'; mx.inputs[0].default_value = 1.0
-    nt.links.new(a.outputs["Color"], mx.inputs[1]); nt.links.new(ramp.outputs[0], mx.inputs[2])
+    nt.links.new(a.outputs["Color" if attr == "Col" else "Vector"], mx.inputs[1]); nt.links.new(ramp.outputs[0], mx.inputs[2])
     nt.links.new(mx.outputs[0], h.inputs["Color"])
     nt.links.new(h.outputs[0], nt.nodes["Material Output"].inputs["Surface"])
     return m
@@ -97,8 +97,8 @@ def eye_mat():
 
 
 M_SKIN, M_FUR = skin_mat(), hair_mat(rand=0.07, root=0.90)
-M_SILK = hair_mat("silk", rough=0.26, radial=0.40, rand=0.10, root=0.72)
-M_FACE = hair_mat("facefur", rough=0.42, radial=0.6, rand=0.08, root=0.86)
+M_SILK = hair_mat("silk", rough=0.26, radial=0.40, rand=0.10, root=0.72, attr="colv")
+M_FACE = hair_mat("facefur", rough=0.42, radial=0.6, rand=0.08, root=0.86, attr="colv")
 M_EYE = eye_mat()
 M_NOSE = P("nose", (0.008, 0.007, 0.007), 0.46, coat=0.05)
 M_LID = P("lid", (0.028, 0.018, 0.014), 0.7)
@@ -158,26 +158,26 @@ def limb(p0, p1, r0, r1, n=6):
 
 FZ = -0.30                                                    # floor height (the legs reach below z = 0)
 TAILP = [(0, 0.19, 0.38), (0, 0.36, 0.44), (0, 0.48, 0.58), (0, 0.50, 0.76)]
-SH = lambda sx: (0.215 * sx, -0.06, 0.95); EL = lambda sx: (0.31 * sx, -0.07, 0.76); WR = lambda sx: (0.36 * sx, -0.10, 0.58)
-PAW = lambda sx: (0.385 * sx, -0.135, 0.495)
-HIP = lambda sx: (0.15 * sx, 0.03, 0.32); KNEE = lambda sx: (0.195 * sx, -0.10, 0.09); HOCK = lambda sx: (0.18 * sx, 0.05, -0.11); ANK = lambda sx: (0.18 * sx, 0.0, -0.25)
-ell((0, -0.03, 0.88), (0.245, 0.235, 0.24))                   # chest (deep, like a real dog)
-ell((0, 0.00, 0.62), (0.25, 0.24, 0.26))                      # ribs / belly
-ell((0, 0.03, 0.38), (0.27, 0.25, 0.22))                      # loin / hips
-limb((0, -0.02, 1.00), (0, -0.04, 1.17), 0.185, 0.19, 4)      # neck: short and thick, the head sits on the chest ruff
+SH = lambda sx: (0.135 * sx, -0.13, 0.93); EL = lambda sx: (0.17 * sx, -0.21, 0.77); WR = lambda sx: (0.175 * sx, -0.31, 0.64)
+PAW = lambda sx: (0.175 * sx, -0.35, 0.55)
+HIP = lambda sx: (0.16 * sx, 0.03, 0.32); KNEE = lambda sx: (0.205 * sx, -0.10, 0.09); HOCK = lambda sx: (0.19 * sx, 0.05, -0.11); ANK = lambda sx: (0.19 * sx, 0.0, -0.25)
+ell((0, -0.03, 0.90), (0.205, 0.215, 0.24))                   # chest: narrow shoulders
+ell((0, -0.01, 0.62), (0.255, 0.245, 0.28))                   # ribs / belly: the widest part (pear shape)
+ell((0, 0.03, 0.38), (0.275, 0.25, 0.22))                     # loin / hips
+limb((0, -0.02, 1.00), (0, -0.04, 1.17), 0.175, 0.185, 4)     # neck: short and thick, the head sits on the chest ruff
 ell(H, (0.345, 0.315, 0.29))                                  # skull
 ell((0, -0.30, 1.31), (0.20, 0.13, 0.11))                     # muzzle
 ell((0.085, -0.36, 1.285), (0.095, 0.075, 0.075)); ell((-0.085, -0.36, 1.285), (0.095, 0.075, 0.075))   # whisker pads
 ell((0.15, -0.25, 1.30), (0.13, 0.11, 0.12)); ell((-0.15, -0.25, 1.30), (0.13, 0.11, 0.12))             # cheeks
 for sx in (1, -1):
     ell((0.35 * sx, -0.03, 1.36), (0.10, 0.17, 0.19), rot=(0, -0.10 * sx, 0))                 # ear volume under the bob
-    limb(SH(sx), EL(sx), 0.088, 0.066); limb(EL(sx), WR(sx), 0.064, 0.050)                    # foreleg
+    limb(SH(sx), EL(sx), 0.092, 0.068); limb(EL(sx), WR(sx), 0.066, 0.052)                    # foreleg
     px, py, pz = PAW(sx)
-    ell((px, py + 0.03, pz - 0.02), (0.056, 0.066, 0.048))                                    # front paw
-    for dx in (-0.036, -0.012, 0.012, 0.036): ell((px + dx, py - 0.022, pz - 0.035), (0.025, 0.030, 0.024))   # toes
-    limb(HIP(sx), KNEE(sx), 0.175, 0.105); limb(KNEE(sx), HOCK(sx), 0.092, 0.060); limb(HOCK(sx), ANK(sx), 0.057, 0.052)   # haunch, lower leg, hock
-    ell((0.18 * sx, -0.055, -0.258), (0.066, 0.092, 0.042))                                   # hind paw
-    for dx in (-0.040, -0.013, 0.013, 0.040): ell((0.18 * sx + dx, -0.130, -0.266), (0.028, 0.034, 0.026))   # toes
+    ell((px, py + 0.0, pz + 0.01), (0.056, 0.056, 0.060))                                    # front paw
+    for dx in (-0.036, -0.012, 0.012, 0.036): ell((px + dx, py - 0.03, pz - 0.04), (0.025, 0.028, 0.026))   # toes
+    limb(HIP(sx), KNEE(sx), 0.185, 0.11); limb(KNEE(sx), HOCK(sx), 0.096, 0.062); limb(HOCK(sx), ANK(sx), 0.057, 0.052)   # haunch, lower leg, hock
+    ell((0.19 * sx, -0.055, -0.258), (0.066, 0.092, 0.042))                                   # hind paw
+    for dx in (-0.040, -0.013, 0.013, 0.040): ell((0.19 * sx + dx, -0.130, -0.266), (0.028, 0.034, 0.026))   # toes
 for a, b in zip(TAILP[:-1], TAILP[1:]): limb(a, b, 0.052, 0.048, 5)
 
 bpy.ops.object.select_all(action='DESELECT')
@@ -188,7 +188,7 @@ body = bpy.context.active_object; body.name = "body"
 bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
 rm = body.modifiers.new("remesh", 'REMESH'); rm.mode = 'VOXEL'; rm.voxel_size = 0.0125; rm.adaptivity = 0.0
 bpy.ops.object.modifier_apply(modifier="remesh")
-sm = body.modifiers.new("smooth", 'SMOOTH'); sm.factor = 0.7; sm.iterations = 6
+sm = body.modifiers.new("smooth", 'SMOOTH'); sm.factor = 0.8; sm.iterations = 12
 bpy.ops.object.modifier_apply(modifier="smooth")
 bpy.ops.object.shade_smooth()
 body.data.materials.append(M_SKIN); body.data.materials.append(M_FUR); body.data.materials.append(M_SILK)
@@ -304,11 +304,11 @@ for sx, s in ((1, "L"), (-1, "R")):
         ("ear2." + s, (0.36 * sx, -0.02, 1.30), (0.385 * sx, -0.02, 1.10), "ear1." + s),
         ("upperarm." + s, SH(sx), EL(sx), "chest"),
         ("forearm." + s, EL(sx), WR(sx), "upperarm." + s),
-        ("hand." + s, WR(sx), (0.39 * sx, -0.16, 0.46), "forearm." + s),
+        ("hand." + s, WR(sx), (0.175 * sx, -0.37, 0.50), "forearm." + s),
         ("thigh." + s, HIP(sx), KNEE(sx), "hips"),
         ("shin." + s, KNEE(sx), HOCK(sx), "thigh." + s),
         ("meta." + s, HOCK(sx), ANK(sx), "shin." + s),
-        ("foot." + s, ANK(sx), (0.18 * sx, -0.15, -0.28), "meta." + s),
+        ("foot." + s, ANK(sx), (0.19 * sx, -0.15, -0.28), "meta." + s),
     ]
 FACE_BONES = [("jaw", (0, -0.17, 1.242), (0, -0.42, 1.215), "head"), ("tongue", (0, -0.24, 1.232), (0, -0.40, 1.227), "jaw")]
 for i, s in enumerate(("L", "R")):
@@ -417,7 +417,7 @@ def bob_w(p):
     ax = abs(p.x); e = p - EARC(1 if p.x > 0 else -1)
     q = math.sqrt((e.x / 0.115) ** 2 + (e.y / 0.19) ** 2 + (e.z / 0.21) ** 2)
     onear = sstep(1.12, 1.0, q) * sstep(0.26, 0.30, ax)
-    crown = sstep(0.14, 0.22, ax) * sstep(-0.23, -0.15, p.y) * sstep(1.40, 1.47, p.z)
+    crown = sstep(0.13, 0.20, ax) * sstep(-0.29, -0.21, p.y) * sstep(1.41, 1.47, p.z) * sstep(0.30, 0.22, p.y)
     return max(onear, crown)
 
 
@@ -435,11 +435,11 @@ for v in me.vertices:
     near_eye = min((p - EYE[0]).length, (p - EYE[1]).length)
     front = sstep(-0.05, -0.22, p.y)
     crown = sstep(1.50, 1.60, p.z)
-    l = 0.030 + 0.045 * sstep(0.06, 0.16, near_eye)                    # short around the eyes and on the nose bridge
+    l = 0.022 + 0.038 * sstep(0.06, 0.16, near_eye)                    # short around the eyes and on the nose bridge
     l = l * front + 0.075 * (1 - front)                                # back of the head
-    l = max(l, 0.085 * crown)                                          # fluffy crown
+    l = max(l, 0.070 * crown)                                          # fluffy crown
     l += 0.035 * sstep(1.30, 1.22, p.z) * front                        # jaw line: a little longer
-    V_LEN[v.index] = l; V_LIFT[v.index] = 0.35 + 0.55 * crown + 0.25 * (1 - front)
+    V_LEN[v.index] = l; V_LIFT[v.index] = 0.18 + 0.50 * crown + 0.25 * (1 - front)
 
 
 def scatter(n, wv):
@@ -455,18 +455,24 @@ def scatter(n, wv):
 def unit(a): return a / (np.linalg.norm(a, axis=-1, keepdims=True) + 1e-9)
 
 
+def sstep_np(a, b, x):
+    t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
+
+
 COLL = [((0, -0.05, 1.40), (0.345, 0.315, 0.29)), ((0.35, -0.03, 1.36), (0.10, 0.17, 0.19)), ((-0.35, -0.03, 1.36), (0.10, 0.17, 0.19)),
         ((0, -0.30, 1.31), (0.20, 0.13, 0.11)), ((0.15, -0.25, 1.30), (0.13, 0.11, 0.12)), ((-0.15, -0.25, 1.30), (0.13, 0.11, 0.12)),
         ((0, -0.03, 1.08), (0.19, 0.19, 0.12))]
 
 
-def grow(Pp, Nn, L, flow, lift, grav, K, margin=0.006, jit=0.0):
+def grow(Pp, Nn, L, flow, lift, grav, K, margin=0.006, jit=0.0, lock=None, bend=None):
     """integrate the strands: start along normal*lift + flow, bend under gravity, never enter the head"""
     n = len(Pp); d = unit(Nn * np.reshape(lift, (-1, 1)) + flow)
     pts = np.empty((n, K, 3)); pts[:, 0] = Pp; step = (L / (K - 1))[:, None]
     wob = rng.normal(0, 1, (n, 3)) * jit
+    if lock is not None: wob = wob + lock
     for k in range(1, K):
         d = d + np.array([0, 0, -1.0]) * (np.reshape(grav, (-1, 1)) * step / 0.05) + wob * step / 0.05
+        if bend is not None: d = d + bend(pts[:, k - 1]) * step / 0.05
         d = unit(d); q = pts[:, k - 1] + d * step
         for c, sc_ in COLL:
             c = np.array(c); r = np.array(sc_) + margin
@@ -496,9 +502,8 @@ def make_curves(name, pts, col, r0, r1, mat, bone):
     cu.attributes["position"].data.foreach_set("vector", pts.reshape(-1).astype(np.float32))
     ra = cu.attributes.get("radius") or cu.attributes.new("radius", 'FLOAT', 'POINT')
     ra.data.foreach_set("value", np.tile(np.linspace(r0, r1, K), n).astype(np.float32))
-    ca = cu.attributes.new("Col", 'FLOAT_COLOR', 'POINT')
-    rgba = np.concatenate([np.repeat(col, K, axis=0), np.ones((n * K, 1))], 1)
-    ca.data.foreach_set("color", rgba.reshape(-1).astype(np.float32))
+    ca = cu.attributes.new("colv", 'FLOAT_VECTOR', 'POINT')
+    ca.data.foreach_set("vector", np.repeat(col, K, axis=0).reshape(-1).astype(np.float32))
     ob = bpy.data.objects.new(name, cu); bpy.context.collection.objects.link(ob); cu.materials.append(mat)
     b = ad.bones[bone]; ob.parent = arm; ob.parent_type = 'BONE'; ob.parent_bone = bone
     ob.matrix_parent_inverse = (arm.matrix_world @ b.matrix_local @ Matrix.Translation((0, b.length, 0))).inverted()
@@ -512,6 +517,10 @@ def lump(Pp, scale, seed):
     return np.clip(a / 1.3, -1, 1)
 
 
+def lockv(Pp, scale, amp):
+    return np.stack([lump(Pp, scale, 1.3), lump(Pp, scale * 1.1, 4.1), lump(Pp, scale * 0.9, 7.7)], 1) * amp
+
+
 G_STOP = np.array([0, -0.37, 1.40])                    # the "stop" between the eyes: the face hair radiates away from it
 # 1) short face / crown / back-of-head hair
 n_f = int(300000 * Q)
@@ -519,7 +528,7 @@ Pp, Nn, Cc, ip = scatter(n_f, W_FACE)
 flow = unit(Pp - G_STOP) + np.array([0, 0, -0.35])
 flow = flow - Nn * (flow * Nn).sum(1, keepdims=True); flow = unit(flow)
 L = ip(V_LEN) * rng.uniform(0.7, 1.1, n_f)
-pts = grow(Pp, Nn, L, flow, ip(V_LIFT), np.full(n_f, 0.10), 5, jit=0.05)
+pts = grow(Pp, Nn, L, flow, ip(V_LIFT), np.full(n_f, 0.10), 5, jit=0.10, lock=lockv(Pp, 85, 0.14))
 Cc = Cc * (1 + 0.07 * lump(Pp, 60, 1.0)[:, None]) * rng.uniform(0.92, 1.06, (n_f, 1))
 make_curves("g_face", pts, Cc.clip(0, 1), 0.0017, 0.0005, M_FACE, "head")
 
@@ -529,8 +538,8 @@ Pp, Nn, Cc, ip = scatter(n_s, W_ST)
 sgn = np.where(Pp[:, 0] >= 0, 1.0, -1.0)
 side = np.clip(np.abs(Pp[:, 0]) / 0.10, 0.15, 1.0)
 flow = np.stack([sgn * side * 0.9, np.full(n_s, -0.25), np.full(n_s, -0.55)], 1)
-L = (0.10 + 0.07 * rng.random(n_s)) * (0.75 + 0.25 * side)
-pts = grow(Pp, Nn, L, unit(flow), np.full(n_s, 0.30), np.full(n_s, 0.45), 9, jit=0.04)
+L = (0.09 + 0.07 * rng.random(n_s)) * (0.75 + 0.25 * side)
+pts = grow(Pp, Nn, L, unit(flow), np.full(n_s, 0.30), np.full(n_s, 0.50), 9, jit=0.06, lock=lockv(Pp, 70, 0.12))
 cream = np.array(WHITE) * 0.97
 Cs = (0.45 * Cc + 0.55 * cream) * rng.uniform(0.92, 1.05, (n_s, 1))
 make_curves("g_stache", pts, Cs.clip(0, 1), 0.0017, 0.0005, M_FACE, "head")
@@ -540,9 +549,14 @@ n_b = int(150000 * Q)
 Pp, Nn, Cc, ip = scatter(n_b, W_BOB)
 out = np.stack([Pp[:, 0], (Pp[:, 1] + 0.03) * 0.7, np.zeros(n_b)], 1)
 flow = unit(out) * 0.35 + np.array([0, 0, -0.25])
-pts = grow(Pp, Nn, np.full(n_b, 0.66), flow, np.full(n_b, 0.28), np.full(n_b, 0.75), 22, margin=0.012, jit=0.012)
+def curl_in(q):                                          # the tips of the bob turn in toward the neck
+    k = sstep_np(1.27, 1.12, q[:, 2]) * 0.55
+    return np.stack([-np.sign(q[:, 0]) * k, np.zeros(len(q)), np.zeros(len(q))], 1)
+
+
+pts = grow(Pp, Nn, np.full(n_b, 0.70), flow, np.full(n_b, 0.28), np.full(n_b, 0.75), 24, margin=0.012, jit=0.02, lock=lockv(Pp, 30, 0.035), bend=curl_in)
 ang = np.arctan2(Pp[:, 1] + 0.03, np.abs(Pp[:, 0]))
-zc = Z_BOB + 0.012 * lump(Pp, 25, 3.0) + rng.normal(0, 0.006, n_b) + 0.03 * np.clip(-ang, 0, 1)     # a touch shorter toward the face
+zc = Z_BOB + 0.016 * lump(Pp, 22, 3.0) + rng.normal(0, 0.009, n_b) + 0.05 * np.clip(np.abs(ang) / 1.2, 0, 1) ** 2   # rounded, slightly uneven hem
 pts = cut_at(pts, zc)
 lk = lump(Pp, 38, 5.0); dk = lump(Pp, 17, 9.0)
 tan_, apri_, brown_ = np.array(TAN), np.array(APRI), np.array(BROWN)
