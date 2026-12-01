@@ -1,1 +1,1 @@
-{"frames": [[0, "face"], [0, "bust"], [0, "full"], [84, "face"], [84, "full"], [110, "side"], [34, "full"]], "samples": 32, "res": [720, 1280], "quality": 0.8}
+{"frames": [[0, "face"], [0, "bust"], [0, "full"], [0, "side"], [0, "back"], [84, "face"], [84, "full"], [34, "full"], [140, "bust"]], "samples": 64, "res": [1080, 1920], "quality": 1.0, "save_blend": true}

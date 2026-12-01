@@ -109,8 +109,8 @@ def photo(p):
     c = FSM[int(v / KB), int(u / KB)]
     lum = sum(float(x) for x in c) / 3
     c = [lum + (float(x) - lum) * 0.85 for x in c]                 # a little less saturated
-    if lum < 0.34:                                                # nose / lips / shadows in the photo: never feed black to the fur
-        k = (0.34 - lum) / 0.34; c = [c[i] * (1 - k) + (0.50, 0.36, 0.27)[i] * k for i in range(3)]
+    if lum < 0.40:                                                # nose / lips / shadows in the photo: never feed black to the fur
+        k = min(1.0, (0.40 - lum) / 0.30); c = [c[i] * (1 - k) + (0.66, 0.53, 0.42)[i] * k for i in range(3)]
     return tuple(min(1.0, max(0.0, x) ** 1.7) for x in c)        # sRGB -> a slightly lifted linear colour (hair BSDF darkens)
 
 # =====================================================================================
@@ -220,6 +220,8 @@ def coat_color(p, n):
         if ph:
             w = sstep(0.10, 0.45, -n.y) * sstep(0.41, 0.35, ax) * sstep(1.15, 1.19, p.z) * sstep(1.68, 1.62, p.z)
             c = tuple(c[i] * (1 - w) + ph[i] * w for i in range(3))
+            mz = 0.55 * sstep(-0.27, -0.33, p.y) * sstep(1.37, 1.33, p.z)
+            c = tuple(c[i] * (1 - mz) + WHITE[i] * 0.92 * mz for i in range(3))
         for ec in EYE:                                                # dark rims around the eyes
             k = sstep(0.072, 0.050, (p - ec).length); c = tuple(c[i] * (1 - k) + RIM[i] * k for i in range(3))
         return c
@@ -469,7 +471,7 @@ light("rimR", (2.0, 2.2, 2.8), 300, 1.2, (0.55, 0.75, 1.0))
 light("top", (0, 0.3, 4.0), 90, 2.0, (1, 1, 1))
 
 cam_d = bpy.data.cameras.new("cam"); cam = bpy.data.objects.new("cam", cam_d); sc.collection.objects.link(cam)
-CAMS = {"full": ((0, -5.6, 1.00), (0, 0, 0.88), 70), "face": ((0.2, -2.6, 1.40), (0, -0.1, 1.34), 85),
+CAMS = {"back": ((-2.6, 4.6, 1.3), (0, 0, 0.9), 70), "full": ((0, -5.6, 1.00), (0, 0, 0.88), 70), "face": ((0.2, -2.6, 1.40), (0, -0.1, 1.34), 85),
         "side": ((3.2, -3.6, 1.1), (0, 0, 0.9), 70), "bust": ((0, -3.6, 1.25), (0, 0, 1.18), 80)}
 cpos, ctgt, lens = CAMS[JOB.get("cam", "full")]
 cam.location = cpos; cam_d.lens = lens
@@ -644,6 +646,9 @@ except Exception as e: print("curves:", e)
 sc.render.resolution_x, sc.render.resolution_y = JOB.get("res", [720, 1280]); sc.render.resolution_percentage = 100
 sc.render.use_motion_blur = bool(JOB.get("mblur", False))
 os.makedirs("cg/out", exist_ok=True)
+if JOB.get("save_blend") and CHUNK == 0:
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath("cg/out/mamesuke_model.blend"), compress=True)
+    print("SAVED blend", os.path.getsize("cg/out/mamesuke_model.blend"), flush=True)
 if JOB["frames"] == "all":
     per = math.ceil((N + 1) / NCH); f0, f1 = CHUNK * per, min(N, (CHUNK + 1) * per - 1)
     if f0 <= N:
