@@ -1,1 +1,1 @@
-{"frames": "all", "samples": 32, "res": [1080, 1920], "quality": 1.0, "cam": "full"}
+{"frames": [[0, "face"], [0, "bust"], [0, "full"], [84, "face"], [84, "full"], [110, "side"], [34, "full"]], "samples": 32, "res": [720, 1280], "quality": 0.8}

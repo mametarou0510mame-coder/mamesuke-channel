@@ -3,6 +3,7 @@
 # 使い方: blender -b -P cg/dog2.py -- <chunk> <nchunks>     設定は cg/job2.json
 import bpy, sys, json, math, os, time, random
 from mathutils import Vector, Matrix, Euler, Quaternion
+import numpy as np
 
 argv = sys.argv[sys.argv.index("--") + 1:]
 CHUNK, NCH = int(argv[0]), int(argv[1])
@@ -63,7 +64,7 @@ def hair_mat():
     h.inputs["Roughness"].default_value = 0.42
     if "Radial Roughness" in h.inputs: h.inputs["Radial Roughness"].default_value = 0.65
     if "Random Roughness" in h.inputs: h.inputs["Random Roughness"].default_value = 0.3
-    if "Random Color" in h.inputs: h.inputs["Random Color"].default_value = 0.12
+    if "Random Color" in h.inputs: h.inputs["Random Color"].default_value = 0.22
     a = nt.nodes.new("ShaderNodeAttribute"); a.attribute_name = "Col"
     # darker at the root, lighter toward the tip: gives the coat visible depth
     hi = nt.nodes.new("ShaderNodeHairInfo")
@@ -86,16 +87,33 @@ M_TONGUE = P("tongue", (0.90, 0.38, 0.44), 0.35, coat=0.3)
 M_TIE = P("tie", (0.62, 0.02, 0.05), 0.5)
 M_PAD = P("pad", (0.05, 0.035, 0.035), 0.6)
 
-WHITE = (0.94, 0.91, 0.86); TAN = (0.66, 0.44, 0.24); BROWN = (0.36, 0.22, 0.12); RIM = (0.07, 0.045, 0.035)
+def lin(c): return tuple((v / 255.0) ** 2.2 for v in c)
+
+
+# palette measured from the photos (sRGB) -> linear
+WHITE = lin((242, 236, 224)); APRI = lin((228, 206, 176)); TAN = lin((204, 164, 120)); BROWN = lin((132, 88, 58)); RIM = (0.05, 0.03, 0.025)
+# real front photo of まめすけ (looking straight at the camera): used for the face colours
+_img = bpy.data.images.load(os.path.abspath("cg/tex_face.jpg")); FW, FH = _img.size
+_px = np.array(_img.pixels[:], dtype=np.float32).reshape(FH, FW, 4)[::-1, :, :3]
+KB = 6
+FSM = _px[:FH // KB * KB, :FW // KB * KB].reshape(FH // KB, KB, FW // KB, KB, 3).mean((1, 3))
+PXU = 0.27 / 310.0                                  # model units per photo pixel (eye distance 310 px = 0.27)
+
+
+def photo(p):
+    u = 670 + p.x / PXU; v = 242 - (p.z - 1.425) / PXU
+    if not (0 <= u < FW - KB and 0 <= v < FH - KB): return None
+    c = FSM[int(v / KB), int(u / KB)]
+    return tuple(min(1.0, float(x) ** 2.2 * 1.12) for x in c)
 
 # =====================================================================================
 # body mesh: ellipsoids + tapered limbs, fused by voxel remesh
 # =====================================================================================
 H = Vector((0, -0.05, 1.40))                       # head centre
-EYE = [Vector((0.152, -0.300, 1.425)), Vector((-0.152, -0.300, 1.425))]
-EYE_R = 0.068
-NOSE = Vector((0, -0.452, 1.388))
-MOUTH = Vector((0, -0.35, 1.245))                  # opening under the muzzle
+EYE = [Vector((0.135, -0.302, 1.425)), Vector((-0.135, -0.302, 1.425))]
+EYE_R = 0.055
+NOSE = Vector((0, -0.447, 1.338))
+MOUTH = Vector((0, -0.36, 1.232))                  # opening under the muzzle
 parts = []
 
 
@@ -116,12 +134,12 @@ ell((0, 0.02, 0.50), (0.24, 0.215, 0.21))                    # hips
 ell((0, 0.00, 0.69), (0.225, 0.205, 0.22))                    # belly
 ell((0, -0.01, 0.90), (0.195, 0.175, 0.20))                   # chest
 limb((0, -0.01, 1.02), (0, -0.03, 1.17), 0.125, 0.13, 4)      # neck
-ell(H, (0.335, 0.315, 0.295))                                 # skull
-ell((0, -0.30, 1.345), (0.19, 0.125, 0.115))                 # muzzle
-ell((0.075, -0.365, 1.325), (0.085, 0.07, 0.07)); ell((-0.075, -0.365, 1.325), (0.085, 0.07, 0.07))   # whisker pads
-ell((0.13, -0.27, 1.30), (0.12, 0.11, 0.11)); ell((-0.13, -0.27, 1.30), (0.12, 0.11, 0.11))   # cheeks
+ell(H, (0.345, 0.315, 0.29))                                 # skull
+ell((0, -0.30, 1.31), (0.20, 0.13, 0.11))                 # muzzle
+ell((0.085, -0.36, 1.285), (0.095, 0.075, 0.075)); ell((-0.085, -0.36, 1.285), (0.095, 0.075, 0.075))   # whisker pads
+ell((0.15, -0.25, 1.30), (0.13, 0.11, 0.12)); ell((-0.15, -0.25, 1.30), (0.13, 0.11, 0.12))   # cheeks
 for sx in (1, -1):
-    ell((0.345 * sx, -0.02, 1.30), (0.07, 0.125, 0.205), rot=(0, -0.13 * sx, 0))               # ear
+    ell((0.35 * sx, -0.03, 1.28), (0.075, 0.13, 0.22), rot=(0, -0.13 * sx, 0))               # ear
     limb((0.17 * sx, -0.02, 0.98), (0.30 * sx, -0.04, 0.80), 0.088, 0.078)                     # upper arm
     limb((0.30 * sx, -0.04, 0.80), (0.36 * sx, -0.07, 0.62), 0.078, 0.070)                     # forearm
     ell((0.375 * sx, -0.09, 0.565), (0.074, 0.084, 0.066))                                     # paw
@@ -165,8 +183,8 @@ def tail_w(p):
 def face_excl(p):
     """0 inside the eye / nose / mouth openings, 1 elsewhere"""
     w = 1.0
-    for c, r in ((EYE[0], 0.066), (EYE[1], 0.066), (NOSE, 0.050), (MOUTH, 0.085)):
-        d = (p - c).length; w = min(w, sstep(r, r * 1.35, d))
+    for c, r in ((EYE[0], 0.046), (EYE[1], 0.046), (NOSE, 0.054), (MOUTH, 0.068)):
+        d = (p - c).length; w = min(w, sstep(r, r * 1.3, d))
     return w
 
 
@@ -174,61 +192,65 @@ def is_head(p):
     return p.z > 1.14
 
 
-def coat_color(p):
-    e = ear_w(p)
-    if e > 0.5:
-        k = sstep(1.32, 1.12, p.z); return tuple(TAN[i] * (1 - k) + BROWN[i] * k for i in range(3))
+def head_parts(p):
+    """(top, side, stache) hair classes on the head, each 0..1"""
+    if not is_head(p): return 0.0, 0.0, 0.0
+    top = sstep(1.50, 1.57, p.z) * sstep(-0.30, -0.22, p.y)
+    side = (1 - top) * max(sstep(0.185, 0.24, abs(p.x)) * sstep(-0.345, -0.30, p.y), ear_w(p))
+    st = (1 - side) * sstep(-0.25, -0.31, p.y) * sstep(1.345, 1.315, p.z) * sstep(1.19, 1.22, p.z)
+    return top, side, st
+
+
+def coat_color(p, n):
     if is_head(p):
         ax = abs(p.x)
-        blaze = sstep(0.115, 0.055, ax)                               # white stripe up the forehead
-        front_low = sstep(1.395, 1.345, p.z) * sstep(-0.12, -0.22, p.y)  # white muzzle / cheeks
-        t = (1 - max(blaze * sstep(0.10, -0.15, p.y), front_low))
-        t *= sstep(1.20, 1.27, p.z) if p.y < -0.05 else 1.0           # white chin / throat
-        t = max(t, sstep(0.02, 0.12, p.y) * sstep(1.22, 1.30, p.z))   # back of the head stays tan
-        dark = sstep(0.24, 0.31, ax) * sstep(-0.10, 0.02, p.y) * 0.35
+        blaze = sstep(0.13, 0.05, ax) * sstep(0.22, -0.05, p.y)       # white stripe over the forehead and crown
+        t = 1 - blaze
+        dark = sstep(1.36, 1.22, p.z) * sstep(0.25, 0.33, ax) * 0.45   # darker lower ear tips
         c = tuple(WHITE[i] * (1 - t) + TAN[i] * t for i in range(3))
         c = tuple(c[i] * (1 - dark) + BROWN[i] * dark for i in range(3))
+        ph = photo(p)
+        if ph:
+            w = sstep(0.10, 0.45, -n.y) * sstep(0.41, 0.35, ax) * sstep(1.15, 1.19, p.z) * sstep(1.68, 1.62, p.z)
+            c = tuple(c[i] * (1 - w) + ph[i] * w for i in range(3))
         for ec in EYE:                                                # dark rims around the eyes
-            k = sstep(0.088, 0.066, (p - ec).length); c = tuple(c[i] * (1 - k) + RIM[i] * k for i in range(3))
+            k = sstep(0.072, 0.050, (p - ec).length); c = tuple(c[i] * (1 - k) + RIM[i] * k for i in range(3))
         return c
-    tw = tail_w(p)
-    if tw > 0.3:
-        return WHITE
-    # body: white with a tan saddle on the back and left flank
-    sad = sstep(0.02, 0.12, p.y) * sstep(0.56, 0.66, p.z) * sstep(1.02, 0.92, p.z) * sstep(-0.16, -0.02, p.x)
-    return tuple(WHITE[i] * (1 - sad) + TAN[i] * sad for i in range(3))
+    if tail_w(p) > 0.3: return WHITE
+    # body: creamy white, light apricot over the back and rump
+    back = sstep(0.0, 0.14, p.y) * sstep(0.30, 0.45, p.z) * sstep(1.10, 0.98, p.z)
+    return tuple(WHITE[i] * (1 - 0.8 * back) + APRI[i] * 0.8 * back for i in range(3))
 
 
 def coat_len(p):
     if is_head(p):
-        centre = sstep(0.17, 0.07, abs(p.x)) * sstep(-0.20, -0.30, p.y) * sstep(1.33, 1.40, p.z)   # between the eyes
-        top = sstep(1.50, 1.62, p.z)
-        cheek = sstep(0.12, 0.24, abs(p.x)) * sstep(1.40, 1.30, p.z)
-        l = 0.62 + 0.25 * top + 0.33 * cheek
-        l = l * (1 - centre) + 0.30 * centre
         near_eye = min((p - EYE[0]).length, (p - EYE[1]).length)
-        return l * (0.30 + 0.70 * sstep(0.065, 0.14, near_eye))
-    if p.z < 0.13: return 0.50                                        # feet
+        bridge = sstep(0.12, 0.05, abs(p.x)) * sstep(-0.22, -0.30, p.y) * sstep(1.36, 1.42, p.z) * sstep(1.52, 1.46, p.z)
+        l = 0.75 * (1 - bridge) + 0.28 * bridge
+        l *= 0.25 + 0.75 * sstep(0.05, 0.13, near_eye)
+        l = max(l, 0.9 * sstep(-0.05, 0.10, p.y))                      # back of the head: fuller
+        return l
+    if p.z < 0.13: return 0.55                                        # feet
     paw = min((p - Vector((0.375, -0.09, 0.565))).length, (p - Vector((-0.375, -0.09, 0.565))).length)
-    if paw < 0.11: return 0.50
+    if paw < 0.11: return 0.55
     chest = sstep(-0.05, -0.15, p.y) * sstep(0.80, 0.92, p.z) * sstep(1.14, 1.04, p.z)
-    return 0.62 + 0.3 * chest
+    return 0.70 + 0.3 * chest
 
 
-def stache_w(p):
-    return sstep(-0.24, -0.31, p.y) * sstep(1.36, 1.33, p.z) * sstep(1.23, 1.26, p.z) * (0.4 + 0.6 * sstep(0.03, 0.10, abs(p.x)))
-
-
-VG = {n: body.vertex_groups.new(name=n) for n in ("d_coat", "d_ear", "d_tail", "d_stache", "len")}
+GN = ["d_coat", "d_tail", "len"] + [a + b for a in ("d_top", "d_side", "d_st") for b in ("L", "R")]
+VG = {n: body.vertex_groups.new(name=n) for n in GN}
 vcol = me.vertex_colors.new(name="Col")
 colors = {}
 for v in me.vertices:
-    p = v.co; e, t, f = ear_w(p), tail_w(p), face_excl(p)
-    VG["d_ear"].add([v.index], e, 'REPLACE'); VG["d_tail"].add([v.index], t, 'REPLACE')
-    VG["d_coat"].add([v.index], max(0.0, (1 - sstep(0.3, 0.7, e)) * (1 - sstep(0.3, 0.7, t)) * f), 'REPLACE')
-    VG["d_stache"].add([v.index], stache_w(p) * f, 'REPLACE')
+    p = v.co; t, f = tail_w(p), face_excl(p)
+    top, side, st = head_parts(p)
+    wl = sstep(-0.025, 0.025, p.x)
+    VG["d_tail"].add([v.index], t, 'REPLACE')
+    VG["d_coat"].add([v.index], max(0.0, (1 - top) * (1 - side) * (1 - st) * (1 - sstep(0.3, 0.7, t)) * f), 'REPLACE')
+    for nm, w in (("d_top", top), ("d_side", side), ("d_st", st * f)):
+        VG[nm + "L"].add([v.index], w * wl, 'REPLACE'); VG[nm + "R"].add([v.index], w * (1 - wl), 'REPLACE')
     VG["len"].add([v.index], min(1.0, coat_len(p)), 'REPLACE')
-    colors[v.index] = coat_color(p)
+    colors[v.index] = coat_color(p, v.normal)
 for poly in me.polygons:
     for li in poly.loop_indices:
         vcol.data[li].color = (*colors[me.loops[li].vertex_index], 1.0)
@@ -256,7 +278,7 @@ for sx, s in ((1, "L"), (-1, "R")):
         ("shin." + s, (0.15 * sx, -0.04, 0.26), (0.15 * sx, 0.02, 0.10), "thigh." + s),
         ("foot." + s, (0.15 * sx, 0.02, 0.10), (0.15 * sx, -0.16, 0.04), "shin." + s),
     ]
-FACE_BONES = [("jaw", (0, -0.17, 1.262), (0, -0.42, 1.235), "head"), ("tongue", (0, -0.24, 1.25), (0, -0.40, 1.245), "jaw")]
+FACE_BONES = [("jaw", (0, -0.17, 1.242), (0, -0.42, 1.215), "head"), ("tongue", (0, -0.24, 1.232), (0, -0.40, 1.227), "jaw")]
 for i, s in enumerate(("L", "R")):
     c = EYE[i]
     FACE_BONES += [("lidU." + s, tuple(c), (c.x, c.y - 0.1, c.z), "head"), ("lidD." + s, tuple(c), (c.x, c.y - 0.1, c.z), "head")]
@@ -329,16 +351,17 @@ for i, s in enumerate(("L", "R")):
     bind(sph("eye" + s, EYE[i], (EYE_R,) * 3, [M_EYE]), "head")
     bind(hemi("lidU" + s, EYE[i], EYE_R * 1.04, True, M_LID), "lidU." + s)
     bind(hemi("lidD" + s, EYE[i], EYE_R * 1.04, False, M_LID), "lidD." + s)
-bind(sph("nose", NOSE, (0.056, 0.038, 0.042), [M_NOSE]), "head")
-bind(sph("roof", (0, -0.325, 1.266), (0.115, 0.09, 0.014), [M_MOUTH]), "head")
-chin = sph("chin", (0, -0.335, 1.205), (0.118, 0.095, 0.040), [M_SKIN, M_FUR])
+bind(sph("nose", NOSE, (0.066, 0.042, 0.048), [M_NOSE]), "head")
+for sx in (1, -1): bind(sph("nostril", (0.024 * sx, NOSE.y - 0.034, NOSE.z - 0.012), (0.014, 0.012, 0.011), [P("nostril" + str(sx), (0.002, 0.002, 0.002), 0.9)]), "head")
+bind(sph("roof", (0, -0.325, 1.248), (0.115, 0.09, 0.014), [M_MOUTH]), "head")
+chin = sph("chin", (0, -0.335, 1.187), (0.118, 0.095, 0.040), [M_SKIN, M_FUR])
 cv = chin.data.vertex_colors.new(name="Col")
-for d in cv.data: d.color = (*WHITE, 1)
+for d in cv.data: d.color = (*lin((226, 204, 180)), 1)
 tg = chin.vertex_groups.new(name="top_excl")
 for v in chin.data.vertices: tg.add([v.index], sstep(0.012, -0.004, v.co.z * 0.040), 'REPLACE')
 bind(chin, "jaw")
-bind(sph("mouth_in", (0, -0.325, 1.243), (0.105, 0.088, 0.012), [M_MOUTH]), "jaw")
-bind(sph("tongue", (0, -0.335, 1.259), (0.055, 0.088, 0.014), [M_TONGUE]), "tongue")
+bind(sph("mouth_in", (0, -0.325, 1.225), (0.105, 0.088, 0.012), [M_MOUTH]), "jaw")
+bind(sph("tongue", (0, -0.335, 1.240), (0.055, 0.088, 0.014), [M_TONGUE]), "tongue")
 # bow tie
 for sx in (1, -1):
     bind(sph("bow", (0.085 * sx, -0.245, 1.075), (0.078, 0.022, 0.052), [M_TIE], rot=(0, 0.25 * sx, 0)), "neck")
@@ -351,7 +374,7 @@ bind(sph("knot", (0, -0.255, 1.075), (0.03, 0.026, 0.034), [M_TIE]), "neck")
 FURS = []
 
 
-def fur(o, name, n, length, dens=None, leng=None, align=(0, 0, 0), normal=1.0, child=12, rad=0.0026, clump=0.25,
+def fur(o, name, n, length, dens=None, leng=None, align=(0, 0, 0), normal=1.0, child=12, rad=0.0020, clump=0.25,
         rough=0.035, rough2=0.02, curl=0.0, seed=1):
     md = o.modifiers.new(name, "PARTICLE_SYSTEM"); ps = md.particle_system; s = ps.settings
     s.type = 'HAIR'; s.count = max(50, int(n * Q)); s.hair_length = length
@@ -373,11 +396,13 @@ def fur(o, name, n, length, dens=None, leng=None, align=(0, 0, 0), normal=1.0, c
     return ps
 
 
-fur(body, "coat", 16000, 0.125, "d_coat", "len", align=(0, 0, -0.25), normal=1.0, child=14, curl=0.006, seed=1)
-fur(body, "ears", 3200, 0.20, "d_ear", None, align=(0, 0.0, -1.3), normal=0.35, child=14, clump=0.45, rough=0.05, seed=2)
-fur(body, "tail", 1800, 0.21, "d_tail", None, align=(0, 0.15, 0.2), normal=1.0, child=14, clump=0.2, rough=0.06, curl=0.008, seed=3)
-fur(body, "stache", 1600, 0.075, "d_stache", None, align=(0.0, -0.5, -0.5), normal=0.8, child=12, clump=0.4, seed=4)
-fur(chin, "chinfur", 900, 0.05, "top_excl", None, align=(0, -0.3, -0.8), normal=0.6, child=10, seed=5)
+fur(body, "coat", 22000, 0.12, "d_coat", "len", align=(0, 0, -0.45), normal=0.9, child=16, clump=0.45, curl=0.010, rough=0.03, seed=1)
+for sx, sd in ((1, "L"), (-1, "R")):
+    fur(body, "top" + sd, 1500, 0.17, "d_top" + sd, None, align=(0.95 * sx, 0.05, -0.25), normal=0.45, child=16, clump=0.5, rough=0.03, seed=10 + sx)
+    fur(body, "side" + sd, 3400, 0.27, "d_side" + sd, None, align=(0.30 * sx, 0.0, -1.2), normal=0.35, child=16, clump=0.55, rough=0.04, curl=0.004, seed=20 + sx)
+    fur(body, "st" + sd, 1100, 0.135, "d_st" + sd, None, align=(0.75 * sx, -0.25, -0.65), normal=0.45, child=14, clump=0.55, rough=0.03, seed=30 + sx)
+fur(body, "tail", 2400, 0.30, "d_tail", None, align=(0, -0.25, 0.25), normal=1.0, child=16, clump=0.35, rough=0.06, curl=0.008, seed=3)
+fur(chin, "chinfur", 1100, 0.085, "top_excl", None, align=(0, -0.2, -0.9), normal=0.5, child=12, clump=0.5, seed=5)
 
 def hair_max(o, name):
     ev_ = o.evaluated_get(bpy.context.evaluated_depsgraph_get())
