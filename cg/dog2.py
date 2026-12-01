@@ -80,7 +80,7 @@ def hair_mat():
 M_SKIN, M_FUR = skin_mat(), hair_mat()
 M_EYE = P("eye", (0.012, 0.007, 0.004), 0.04, coat=1.0)
 M_NOSE = P("nose", (0.012, 0.011, 0.011), 0.28, coat=0.4)
-M_LID = P("lid", (0.20, 0.125, 0.08), 0.9)
+M_LID = P("lid", (0.085, 0.052, 0.034), 0.95)
 M_MOUTH = P("mouth", (0.16, 0.03, 0.04), 0.55)
 M_TONGUE = P("tongue", (0.90, 0.38, 0.44), 0.35, coat=0.3)
 M_TIE = P("tie", (0.62, 0.02, 0.05), 0.5)
@@ -601,7 +601,7 @@ except Exception as e:
     print("view transform:", e)
 sc.view_settings.exposure = JOB.get("exposure", 0.0)
 sc.render.engine = 'CYCLES'; sc.cycles.device = 'CPU'
-sc.cycles.samples = JOB.get("samples", 64); sc.cycles.use_adaptive_sampling = True; sc.cycles.adaptive_threshold = 0.02
+sc.cycles.samples = JOB.get("samples", 64); sc.cycles.use_adaptive_sampling = True; sc.cycles.adaptive_threshold = 0.03
 sc.cycles.use_denoising = True
 sc.cycles.max_bounces = 6; sc.cycles.transparent_max_bounces = 8
 try: sc.cycles_curves.shape = 'RIBBONS'; sc.cycles_curves.subdivisions = 2
