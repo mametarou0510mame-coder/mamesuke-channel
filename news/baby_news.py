@@ -274,15 +274,31 @@ def photo(k, prog):
     return cv2.warpAffine(im, M, (VW, VH), flags=cv2.INTER_AREA if w > VW else cv2.INTER_CUBIC)
 
 
-CLIPV = {'flop': (FLOP, 0.36, 0.52, 1.0, 1.06), 'neru': (NERU, 0.40, 0.52, 1.35, 1.6)}
+# home videos: the crop follows the puppy so he is never cut off. keyframes: clip time (s) → (centre x, visible width as a fraction of the frame)
+# when the visible part is wider than the window, the whole strip is shown over a blurred copy instead of cropping
+CLIPV = {'v': {'flop': (FLOP, 0.47, [(0.0, 0.49, 0.84), (5.5, 0.49, 0.78)]),
+               'neru': (NERU, 0.47, [(0.0, 0.47, 0.50), (1.5, 0.52, 0.50), (2.0, 0.50, 0.56), (3.0, 0.47, 0.60), (3.6, 0.45, 0.62), (4.0, 0.56, 0.66),
+                                     (4.4, 0.60, 0.68), (4.8, 0.57, 0.68), (5.3, 0.55, 0.66), (6.6, 0.54, 0.64)])},
+         'h': {'flop': (FLOP, 0.50, [(0.0, 0.50, 1.0), (5.5, 0.50, 0.94)]), 'neru': (NERU, 0.50, [(0.0, 0.50, 1.0), (6.6, 0.50, 0.94)])}}[MODE]
 
 
 def clipf(name, k, prog):
-    arr, cx, cy, z0, z1 = CLIPV[name]; f = arr[min(len(arr) - 1, k)]; z = z0 + (z1 - z0) * prog
-    h = 720 / z; w = h * VW / VH
-    if w > 1280: w = 1280; h = w * VH / VW
+    arr, cy, keys = CLIPV[name]; f = arr[min(len(arr) - 1, k)]; tk = k / FPS
+    ts = [q[0] for q in keys]; cx = float(np.interp(tk, ts, [q[1] for q in keys])); wf = float(np.interp(tk, ts, [q[2] for q in keys]))
+    w = 1280 * wf; h = min(720.0, w * VH / VW); oh = int(round(VW * h / w))                 # on-screen height of the strip
     x0 = min(max(cx * 1280 - w / 2, 0), 1280 - w); y0 = min(max(cy * 720 - h / 2, 0), 720 - h)
-    return sharpen(view(f, x0, y0, w, h), 0.25)
+    M = np.float32([[VW / w, 0, -x0 * VW / w], [0, VW / w, -y0 * VW / w]])
+    strip = sharpen(cv2.warpAffine(f, M, (VW, min(oh, VH)), flags=cv2.INTER_LANCZOS4, borderMode=cv2.BORDER_REPLICATE), 0.25)
+    if MODE == 'h':                                    # keep the whole picture above the headline bar
+        sh_ = 782; sw_ = int(sh_ * VW / VH); small = cv2.resize(strip, (sw_, sh_), interpolation=cv2.INTER_AREA)
+        bg = (cv2.GaussianBlur(cv2.resize(strip, (VW // 4, VH // 4)), (0, 0), 12) * 0.55).astype(np.uint8); bg = cv2.resize(bg, (VW, VH))
+        bg[4:4 + sh_, (VW - sw_) // 2:(VW - sw_) // 2 + sw_] = small
+        return bg
+    if oh >= VH - 1: return cv2.resize(strip, (VW, VH)) if strip.shape[0] != VH else strip
+    bg = cv2.resize(f[:, int(x0):int(x0 + w)], (int(VH * w / 720) + 2, VH))                 # blurred fill above and below
+    bx = (bg.shape[1] - VW) // 2; bg = (cv2.GaussianBlur(bg[:, bx:bx + VW], (0, 0), 30) * 0.6).astype(np.uint8)
+    y = (VH - oh) // 2; bg[y:y + strip.shape[0]] = strip
+    return bg
 
 
 def window(i):
