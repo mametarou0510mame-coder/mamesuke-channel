@@ -30,7 +30,7 @@ jobs:
       YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
       YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
       YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
-      YT_CHANNEL_ID: ${{ vars.YT_CHANNEL_ID }}
+      YT_CHANNEL_ID: "UCac5fFc_PIDNgXKDZYJt3LQ"   # まめすけNEWS（これ以外のチャンネルには投稿しない）
     steps:
       - uses: actions/checkout@v4
       - name: 実行
