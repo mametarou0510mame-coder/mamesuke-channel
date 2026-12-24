@@ -12,7 +12,7 @@ async def main():
             await pg.screenshot(path='still.png')
         else:
             n=round(32*60/112*24)
-            f=subprocess.Popen(['ffmpeg','-v','error','-y','-f','image2pipe','-c:v','mjpeg','-r','24','-i','-','-c:v','libx264','-crf','17','-preset','medium','-vf','scale=out_color_matrix=bt709:out_range=tv','-pix_fmt','yuv420p','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-r','24','v.mp4'],stdin=subprocess.PIPE)
+            f=subprocess.Popen(['ffmpeg','-v','error','-y','-f','image2pipe','-c:v','mjpeg','-r','24','-i','-','-c:v','libx264','-crf','17','-preset','medium','-vf','scale=in_color_matrix=bt601:in_range=pc:out_color_matrix=bt709:out_range=tv','-pix_fmt','yuv420p','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-r','24','v.mp4'],stdin=subprocess.PIPE)
             for i in range(n):
                 await pg.evaluate(f'setT({i/24})');f.stdin.write(await pg.screenshot(type='jpeg',quality=95))
             f.stdin.close();f.wait();print(n)
