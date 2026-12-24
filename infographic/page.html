@@ -1,0 +1,57 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8">
+<link rel="stylesheet" href="node_modules/@fontsource/zen-maru-gothic/700.css"><link rel="stylesheet" href="node_modules/@fontsource/zen-maru-gothic/900.css">
+<style>
+*{box-sizing:border-box;margin:0}body{width:1080px;height:1920px;overflow:hidden;font-family:"Zen Maru Gothic";font-weight:700;color:#22305c;background:#bfe0ee;position:relative}
+body.still{height:1350px}
+#in{position:absolute;inset:0}
+body.still #in{transform:translateY(-118px)}
+.sky{position:absolute;inset:0;background:#c6e4f0}
+.sky:after{content:"";position:absolute;inset:0;background-image:radial-gradient(#fff 9px,transparent 10px);background-size:72px 72px;opacity:.42}
+#hero{position:absolute;left:-14px;top:150px;width:350px;transform-origin:50% 100%;-webkit-mask-image:linear-gradient(#000 84%,transparent 92%)}
+#ttl{position:absolute;left:345px;top:176px;width:700px}
+#tag{display:inline-block;background:#d4182c;color:#fff;font-weight:900;font-size:35px;line-height:1;padding:13px 24px 15px;border-radius:12px}
+#ttl h1{font-weight:900;font-size:79px;line-height:1.13;margin-top:14px;letter-spacing:-1px;color:#1b2856}
+#ttl h1 b{color:#d4182c;font-weight:900;font-size:104px}
+#grid{position:absolute;left:36px;top:496px;width:1008px;display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.c{position:relative;height:252px;background:#fffdf6;border-radius:30px}
+.c .hl{position:absolute;inset:0;border-radius:30px;background:#ffd54d;opacity:0}
+.c img{position:absolute;transform-origin:50% 100%}
+.c .w{position:absolute;inset:-40px 0 0 0;overflow:hidden;border-radius:30px}
+.c .t{position:absolute;top:34px;width:252px}
+.c.l .t{left:226px}.c.r .t{left:26px}
+.n{display:inline-flex;align-items:center;justify-content:center;width:46px;height:46px;border-radius:50%;background:#22305c;color:#fff;font-weight:900;font-size:29px;line-height:1;padding-bottom:3px}
+.k{display:inline-block;margin-left:10px;font-size:23px;color:#d4182c;font-weight:900;vertical-align:6px}
+.c h2{font-weight:900;font-size:43px;line-height:1.15;margin-top:6px;white-space:nowrap;letter-spacing:-1px}
+.c p{font-size:28px;line-height:1.32;margin-top:6px;white-space:nowrap;color:#3c4a75}
+#cta{position:absolute;left:36px;width:1008px;top:1582px;text-align:center;font-weight:900;font-size:50px;line-height:1.2;color:#fff;background:#22305c;border-radius:30px;padding:15px 0 21px}
+#cta i{font-style:normal;color:#ffd54d}
+#ft{position:absolute;left:0;width:1080px;top:1698px;text-align:center;font-size:25px;color:#33436f}
+body.still #cta{top:1572px;display:none}body.still #ft{display:none}
+</style></head><body><div class="sky"></div><div id="in">
+<img id="hero" src="d3712.png">
+<div id="ttl"><span id="tag">まめすけ観察日記</span><h1>シーズーの<b>しぐさ</b><br>何て言ってる？</h1></div>
+<div id="grid"></div>
+<div id="cta">うちの子は<i>何番</i>が多い？</div>
+<div id="ft">※まめすけの場合です。気持ちは飼い主の推測です</div></div>
+<script>
+const D=[["3490","ごきげん！","お口があいて<br>にっこり顔",{h:240}],["3845","おやつ まだ？","上を向いて<br>無言のアピール",{h:240}],
+["3714","なんの音？","ぴたっと止まって<br>聞き耳をたてる",{h:238,f:1}],["3644","あそぼ！","ボールの前で<br>じっと待つ",{h:242}],
+["3709","かまって〜","しっぽを上げて<br>近づいてくる",{h:242}],["8664","のぞき見中","向こうがわが<br>気になるらしい",{h:240},1],
+["5084","なでて！","ごろんと転がり<br>おなかを見せる",{h:238},1],["5085","電池切れ…","床にぺたんと<br>そのまま寝落ち",{w:212},1]];
+D.forEach((d,i)=>{const L=i%2==0,e=document.createElement('div');e.className='c '+(L?'l':'r');
+ const cx=L?(d[3].f?90:114):384;
+ e.innerHTML=`<div class="hl"></div><div class="w"><img class="${d[3].f?'f':''}" src="d${d[0]}.png" style="${d[3].h?`height:${d[3].h}px`:`width:${d[3].w}px`};bottom:${d[3].w?44:5}px;left:${cx}px;translate:-50% 0"></div><div class="t"><span class="n">${i+1}</span>${d[4]?'<span class="k">子犬のころ</span>':''}<h2>${d[1]}</h2><p>${d[2]}</p></div>`;
+ grid.append(e)});
+const B=60/112,S0=4*B,ST=3*B,T1=S0+8*ST,TT=32*B;
+const cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),es=x=>x*x*(3-2*x);
+function setT(t){const cs=[...document.querySelectorAll('.c')];
+ cs.forEach((c,i)=>{const u=t-(S0+i*ST);let on=es(cl(u/.16))*es(cl((ST-u)/.16));if(u<0||u>ST)on=0;
+  c.querySelector('.hl').style.opacity=on;c.style.zIndex=on>0?5:1;c.style.transform=`scale(${1+.045*on})`;
+  const h=on*Math.abs(Math.sin(Math.PI*u/B))*(i==7?.25:1),r=on*Math.sin(Math.PI*u/B)*(i==7?0:3.2);
+  c.querySelector('img').style.transform=`translateY(${-13*h}px) rotate(${r}deg)`});
+ const p=t<S0?1:0,q=es(cl((t-T1)/.15))*es(cl((TT-t)/.15));
+ const a=p*es(cl(t/.15))*es(cl((S0-t)/.15))+q;
+ hero.style.transform=`rotate(${2.4*a*Math.sin(Math.PI*t/B)}deg) scale(${1+.02*a*Math.abs(Math.sin(Math.PI*t/B))})`;
+ cta.style.transform=`scale(${1+.035*q*Math.abs(Math.cos(Math.PI*(t-T1)/B))})`;}
+setT(0);
+</script></body></html>
