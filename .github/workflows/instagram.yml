@@ -44,6 +44,16 @@ jobs:
       - name: トークン確認
         if: steps.mode.outputs.m == 'check'
         run: python scripts/ig_post.py --check
+      - name: GitHubキーの確認（使えるか・期限）
+        if: steps.mode.outputs.m == 'check'
+        env:
+          GH_PAT: ${{ secrets.GH_PAT_SECRETS }}
+        run: |
+          T=$(printf '%s' "$GH_PAT" | tr -d '[:space:]')
+          code=$(curl -s -D /tmp/h -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $T" https://api.github.com/repos/$GITHUB_REPOSITORY/actions/secrets/public-key)
+          echo "GH_PAT_SECRETS: HTTP $code"
+          grep -i '^github-authentication-token-expiration' /tmp/h || true
+          [ "$code" = "200" ]
       - name: 接続診断
         if: steps.mode.outputs.m == 'diag'
         run: python scripts/ig_post.py --diag
